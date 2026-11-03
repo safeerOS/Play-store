@@ -211,6 +211,7 @@ fun SafeerScreen(vm: SafeerViewModel = viewModel()) {
 
 @Composable
 internal fun SafeerKartica(
+    modifier: Modifier = Modifier,
     naslov: String,
     opis: String,
     desno: String,
@@ -222,7 +223,7 @@ internal fun SafeerKartica(
     val fokus by interakcija.collectIsFocusedAsState()
     val oblika = RoundedCornerShape(16.dp)
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(oblika)
             .background(if (fokus) Meta.copy(alpha = 0.22f) else Color(0x28FFFFFF))

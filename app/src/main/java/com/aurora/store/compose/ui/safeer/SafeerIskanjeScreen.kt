@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
@@ -54,6 +54,9 @@ import com.aurora.store.compose.navigation.Destination
 import com.aurora.store.data.safeer.FDroidVir
 import com.aurora.store.data.safeer.SafeerIzdaje
 import com.aurora.store.data.safeer.SafeerLupa
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 private const val NASTAVITVE = "safeer_lupa"
 private const val KLJUC_ZGODOVINE = "zgodovina"
@@ -108,14 +111,29 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
     }
 
     val katalog = (stanjeF as? FDroidViewModel.Stanje.Pripravljen)?.katalog
-    val zadetkiF = remember(katalog, q) {
-        katalog?.let { SafeerLupa.najboljsi(it.aplikacije, q, NAJVEC_FDROID) { a -> a.ime } }
-            .orEmpty()
-    }
     val katalogI = (stanjeI as? FDroidViewModel.Stanje.Pripravljen)?.katalog
-    val zadetkiI = remember(katalogI, q) {
-        katalogI?.let { SafeerLupa.najboljsi(it.aplikacije, q, NAJVEC_FDROID) { a -> a.ime } }
-            .orEmpty()
+    // TV 3. 11. 2026: iskanje po ~4600 imenih na glavni niti ob vsaki crki je zadrzalo tipkovnico (»vlc« se je
+    // v polju pokazal sele po nekaj sekundah). Zadetki se zato racunajo v ozadju, z kratkim zamikom med tipkanjem.
+    var zadetkiF by remember { mutableStateOf(emptyList<FDroidVir.Aplikacija>()) }
+    var zadetkiI by remember { mutableStateOf(emptyList<FDroidVir.Aplikacija>()) }
+    LaunchedEffect(katalog, katalogI, q) {
+        if (q.isBlank()) {
+            zadetkiF = emptyList()
+            zadetkiI = emptyList()
+            return@LaunchedEffect
+        }
+        delay(150)
+        val izid = withContext(Dispatchers.Default) {
+            val vF = katalog?.let {
+                SafeerLupa.najboljsi(it.aplikacije, q, NAJVEC_FDROID) { a -> a.ime }
+            }.orEmpty()
+            val vI = katalogI?.let {
+                SafeerLupa.najboljsi(it.aplikacije, q, NAJVEC_FDROID) { a -> a.ime }
+            }.orEmpty()
+            vF to vI
+        }
+        zadetkiF = izid.first
+        zadetkiI = izid.second
     }
     val zadetkiS = remember(stanjeS, q) {
         (stanjeS as? SafeerViewModel.Stanje.Seznam)?.vrstice
@@ -128,10 +146,31 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
     val iscem =
         stanjeF is FDroidViewModel.Stanje.Nalagam || stanjeI is FDroidViewModel.Stanje.Nalagam
 
+    // Prvi zadetek dobi fokus z DOL ali OK/Isci (TV 3. 11. 2026: DOL s polja je po prostorski blizini pristal na
+    // drugi kartici). Kateri element je prvi: zgodovina, Google Play, Safeer, F-Droid, IzzyOnDroid.
+    val prvi = remember { FocusRequester() }
+    val prviJe = when {
+        q.isBlank() -> if (zgodovina.isNotEmpty()) "z" else ""
+        google -> "g"
+        zadetkiS.isNotEmpty() -> "s"
+        zadetkiF.isNotEmpty() -> "f"
+        zadetkiI.isNotEmpty() -> "i"
+        else -> ""
+    }
+    fun prviModifier(skupina: String, indeks: Int): Modifier =
+        if (skupina == prviJe && indeks == 0) Modifier.focusRequester(prvi) else Modifier
+    val naPrvega: () -> Boolean = {
+        tipkovnica?.hide()
+        try {
+            prvi.requestFocus()
+            true
+        } catch (_: Exception) {
+            fokus.moveFocus(FocusDirection.Down)
+        }
+    }
     val naZadetke = {
         zgodovina = shrani(context, q)
-        tipkovnica?.hide()
-        fokus.moveFocus(FocusDirection.Down)
+        naPrvega()
     }
 
     LazyColumn(
@@ -164,10 +203,7 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
                         val n = e.nativeKeyEvent
                         when {
                             n.action != KeyEvent.ACTION_DOWN -> false
-                            n.keyCode == KeyEvent.KEYCODE_DPAD_DOWN -> {
-                                tipkovnica?.hide()
-                                fokus.moveFocus(FocusDirection.Down)
-                            }
+                            n.keyCode == KeyEvent.KEYCODE_DPAD_DOWN -> naPrvega()
                             // OK na praznem polju odpre tipkovnico, z besedilom isce (fokus na prvi
                             // zadetek) - ne samo znova odpre tipkovnice (zunanji pregled 3. 11. 2026).
                             n.keyCode == KeyEvent.KEYCODE_DPAD_CENTER -> {
@@ -182,11 +218,11 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
         if (q.isBlank()) {
             if (zgodovina.isNotEmpty()) {
                 item { Naslov(stringResource(R.string.safeer_search_history)) }
-                items(zgodovina, key = { "z_$it" }) { z ->
+                itemsIndexed(zgodovina, key = { _, z -> "z_$z" }) { n, z ->
                     SafeerGumb(
                         z,
                         false,
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                        prviModifier("z", n).fillMaxWidth().padding(horizontal = 16.dp)
                     ) { q = z }
                 }
             }
@@ -196,7 +232,7 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
                     SafeerGumb(
                         stringResource(R.string.safeer_search_google, q.trim()),
                         true,
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                        prviModifier("g", 0).fillMaxWidth().padding(horizontal = 16.dp)
                     ) {
                         zgodovina = shrani(context, q)
                         onNavigateTo(Destination.Search(q.trim()))
@@ -205,7 +241,7 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
             }
             if (zadetkiS.isNotEmpty()) {
                 item { Naslov(stringResource(R.string.safeer_apps_title)) }
-                items(zadetkiS, key = { "s_" + it.paket.paket }) { v ->
+                itemsIndexed(zadetkiS, key = { _, v -> "s_" + v.paket.paket }) { n, v ->
                     val desno = when {
                         v.posodobitev -> stringResource(R.string.safeer_update)
                         v.namesceno == null -> stringResource(R.string.safeer_install)
@@ -213,6 +249,7 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
                     }
                     Row(Modifier.padding(horizontal = 16.dp)) {
                         SafeerKartica(
+                            modifier = prviModifier("s", n),
                             naslov = v.paket.ime,
                             // Pred namestitvijo: ime, paket, razlicica, velikost (vir je naslov skupine).
                             opis = stringResource(
@@ -241,8 +278,8 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        for (a in vrsticeF[i]) {
-                            Kartica(a, mreza.sirina) {
+                        vrsticeF[i].forEachIndexed { j, a ->
+                            Kartica(a, mreza.sirina, prviModifier("f", i + j)) {
                                 zgodovina = shrani(context, q)
                                 izbrana = a
                             }
@@ -257,8 +294,8 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        for (a in vrsticeI[i]) {
-                            Kartica(a, mreza.sirina) {
+                        vrsticeI[i].forEachIndexed { j, a ->
+                            Kartica(a, mreza.sirina, prviModifier("i", i + j)) {
                                 zgodovina = shrani(context, q)
                                 izbrana = a
                             }

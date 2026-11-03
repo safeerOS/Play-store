@@ -90,6 +90,8 @@ import com.aurora.store.data.model.ViewState
 import com.aurora.store.data.room.update.Update
 import com.aurora.store.data.safeer.FDroidVir
 import com.aurora.store.data.safeer.KatalogDatoteka
+import com.aurora.store.data.safeer.OdprtiViriPravila
+import com.aurora.store.data.safeer.SafeerViriNamestitev
 import com.aurora.store.data.safeer.SafeerIzdaje
 import com.aurora.store.data.safeer.SafeerPriljubljene
 import com.aurora.store.data.safeer.SafeerZvrsti
@@ -187,11 +189,7 @@ fun SafeerTrgovina(
     val katalogF = (stanjeF as? FDroidViewModel.Stanje.Pripravljen)?.katalog
     val katalogI = (stanjeI as? FDroidViewModel.Stanje.Pripravljen)?.katalog
     val odprte by produceState(emptyList<KatalogDatoteka.Povzetek>(), katalogF, katalogI) {
-        value = withContext(Dispatchers.Default) {
-            (katalogF?.aplikacije.orEmpty() + katalogI?.aplikacije.orEmpty()).distinctBy {
-                it.paket
-            }
-        }
+        value = withContext(Dispatchers.IO) { zdruzi(context, katalogF, katalogI) }
     }
     val poSkupinah by produceState(emptyMap<Skupina, List<KatalogDatoteka.Povzetek>>(), odprte) {
         value = withContext(Dispatchers.Default) {
@@ -387,6 +385,32 @@ fun SafeerTrgovina(
     izbranaApl?.let { a ->
         FDroidPodrobnosti(a, if (a.vir == FDroidVir.IZZY.id) vmI else vmF) { izbranaApl = null }
     }
+}
+
+/**
+ * N6 (neodvisni pregled 3. 11. 2026): isti paket v F-Droid in IzzyOnDroid se pokaze enkrat, iz vira, iz katerega
+ * ga je namestila ta trgovina, sicer iz vira, cigar podpis se ujema z namesceno aplikacijo (prej vedno F-Droid).
+ */
+private fun zdruzi(
+    context: android.content.Context,
+    katalogF: FDroidVir.Katalog?,
+    katalogI: FDroidVir.Katalog?
+): List<KatalogDatoteka.Povzetek> {
+    val vse = katalogF?.aplikacije.orEmpty() + katalogI?.aplikacije.orEmpty()
+    return vse.groupBy { it.paket }.values.map { skupina ->
+        if (skupina.size == 1) return@map skupina[0]
+        val paket = skupina[0].paket
+        val podpisi = FDroidVir.podpisnikiNamescene(context, paket)
+        val vir = OdprtiViriPravila.izberiVir(
+            skupina.map { it.vir },
+            SafeerViriNamestitev.vir(context, paket)
+        ) { v ->
+            podpisi.isNotEmpty() &&
+                FDroidVir.podrobnosti(context, FDroidVir.repo(v), paket)
+                    ?.let { FDroidVir.istiPodpis(podpisi, it.podpisniki) } == true
+        }
+        skupina.firstOrNull { it.vir == vir } ?: skupina[0]
+    }.sortedByDescending { it.posodobljeno }
 }
 
 /** Postavka menija: izbrana ima polnilo in robni pas levo, fokus obroc 3 dp (vidno z dveh metrov). */

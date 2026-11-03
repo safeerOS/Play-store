@@ -57,7 +57,8 @@ fun SafeerOkno(
     gumbi: List<GumbOkna>,
     priljubljena: Boolean?,
     preklopiPriljubljeno: () -> Unit,
-    zapri: () -> Unit
+    zapri: () -> Unit,
+    podpisnikOznaka: Int = R.string.safeer_signer
 ) {
     val prviGumb = remember { FocusRequester() }
     LaunchedEffect(gumbi.size) {
@@ -89,7 +90,7 @@ fun SafeerOkno(
                 for (v in podatki) Text(v, color = Color(0xCCFFFFFF), fontSize = 14.sp)
                 podpisnik?.let {
                     Text(
-                        stringResource(R.string.safeer_signer, it),
+                        stringResource(podpisnikOznaka, it),
                         color = Color(0x99FFFFFF),
                         fontSize = 12.sp
                     )

@@ -15,6 +15,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -128,11 +129,22 @@ fun AppDetailsScreen(
     val context = LocalContext.current
 
     // Brez seje Google podatki z naprave ali poziv k prijavi, brez klica gplayapi (lastnik 3. 11. 2026).
-    val podrobnosti = remember(packageName) {
-        com.aurora.store.data.safeer.SafeerGoogle.podrobnosti(
-            viewModel.authProvider.imaGoogleSejo,
-            PackageUtil.isInstalled(context, packageName)
+    // Seja (baza) in PackageManager z ozadja, ne z glavne niti (neodvisni pregled 3. 11. 2026).
+    val podrobnosti by androidx.compose.runtime.produceState<
+        com.aurora.store.data.safeer.SafeerGoogle.Podrobnosti?
+        >(null, packageName) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.aurora.store.data.safeer.SafeerGoogle.podrobnosti(
+                viewModel.authProvider.imaGoogleSejo,
+                PackageUtil.isInstalled(context, packageName)
+            )
+        }
+    }
+    if (podrobnosti == null) {
+        androidx.compose.foundation.layout.Box(
+            Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF0D1214))
         )
+        return
     }
     if (podrobnosti != com.aurora.store.data.safeer.SafeerGoogle.Podrobnosti.GOOGLE) {
         com.aurora.store.compose.ui.safeer.SafeerPodrobnostiNaprave(packageName, onNavigateTo)

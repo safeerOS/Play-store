@@ -11,6 +11,7 @@ import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,6 +49,8 @@ import com.aurora.store.compose.composable.SafeerGumb
 import com.aurora.store.compose.navigation.Destination
 import com.aurora.store.data.installer.AppInstaller
 import com.aurora.store.util.PackageUtil
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private class PodatkiNaprave(
     val ime: String,
@@ -83,7 +87,15 @@ fun SafeerPodrobnostiNaprave(packageName: String, onNavigateTo: (Destination) ->
     var osvezi by remember { mutableIntStateOf(0) }
     // Po Odstrani se uporabnik vrne iz sistemskega okna: podatke preberemo znova.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { osvezi++ }
-    val p = remember(packageName, osvezi) { podatki(context, packageName) }
+    // PackageManager in ikona z ozadja (neodvisni pregled 3. 11. 2026).
+    val prebrano by produceState<Pair<Boolean, PodatkiNaprave?>>(false to null, packageName, osvezi) {
+        value = true to withContext(Dispatchers.IO) { podatki(context, packageName) }
+    }
+    if (!prebrano.first) {
+        Box(Modifier.fillMaxSize().background(Color(0xFF0D1214)))
+        return
+    }
+    val p = prebrano.second
     val prviGumb = remember { FocusRequester() }
     LaunchedEffect(p != null) {
         try {

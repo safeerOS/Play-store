@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -31,6 +32,8 @@ import com.aurora.store.data.safeer.SafeerGoogle.Dejanje
 import com.aurora.store.data.safeer.SafeerTelefon
 import com.aurora.store.util.PackageUtil
 import com.aurora.store.viewmodel.details.AppDetailsViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private fun stanje(s: AppState, nalozeno: Boolean): SafeerGoogle.Stanje = when (s) {
     is AppState.Error -> SafeerGoogle.Stanje.NAPAKA
@@ -67,7 +70,14 @@ fun SafeerGoogleOkno(
     val shramba = a != null &&
         a.fileList.requiresObbDir() &&
         !isGranted(context, PermissionType.STORAGE_MANAGER)
-    val odpre = PackageUtil.getLaunchIntent(context, packageName) != null
+    // PackageManager z ozadja (neodvisni pregled 3. 11. 2026); znova po vsaki spremembi stanja (namestitev).
+    val naprava by produceState<Pair<Boolean, String>>(false to "", packageName, st) {
+        value = withContext(Dispatchers.IO) {
+            (PackageUtil.getLaunchIntent(context, packageName) != null) to
+                PackageUtil.getInstalledVersionName(context, packageName)
+        }
+    }
+    val odpre = naprava.first
     val dejanja = SafeerGoogle.dejanja(s, a?.isFree != false, shramba, odpre)
     val zapri: () -> Unit = { nazaj?.onBackPressed() }
 
@@ -143,9 +153,7 @@ fun SafeerGoogleOkno(
                 listOf(stringResource(R.string.safeer_loading_details))
             } else {
                 listOfNotNull(
-                    PackageUtil.getInstalledVersionName(context, packageName).takeIf {
-                        it.isNotBlank()
-                    }?.let {
+                    naprava.second.takeIf { it.isNotBlank() }?.let {
                         stringResource(R.string.safeer_installed_version, it)
                     },
                     stringResource(R.string.safeer_available_version, a.versionName) +
@@ -154,6 +162,8 @@ fun SafeerGoogleOkno(
                     a.developerName.takeIf { it.isNotBlank() }
                 )
             },
+            // Odtis, kot ga navaja Google Play - ni nasa preverba (neodvisni pregled 3. 11. 2026).
+            podpisnikOznaka = R.string.safeer_signer_google,
             podpisnik = a?.certificateSetList?.firstOrNull()?.certificateSet
                 ?.let { SafeerGoogle.podpisHex(it) }?.let { podpisZDvopicji(it) },
             opozorilo = null,

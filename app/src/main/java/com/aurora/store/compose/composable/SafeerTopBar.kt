@@ -55,7 +55,8 @@ val SafeerDarkBg = Color(0xFF0D1214)
 
 @Composable
 fun SafeerStoreTopBar(
-    selectedType: Int, // 1 = Igre, 0 = Aplikacije, 2 = Posodobitve, 3 = Safeer, 4 = F-Droid
+    // 1 = Igre, 0 = Aplikacije, 2 = Posodobitve, 3 = Safeer, 4 = F-Droid, 5 = IzzyOnDroid
+    selectedType: Int,
     // Brez seje Google: samo Safeer in F-Droid, brez iskanja po trgovini Google (lastnik 1. 11. 2026).
     brezGoogla: Boolean = false,
     // 0 Priporoceno, 1 Priljubljene, 2 brezplacne, 3 v trendu, 4 donos, 5 placljive
@@ -88,7 +89,8 @@ fun SafeerStoreTopBar(
         0 to oznakaAplikacije,
         2 to oznakaPosodobitve,
         3 to "🛡️ Safeer",
-        4 to "🤖 F-Droid"
+        4 to "🤖 F-Droid",
+        5 to "📦 IzzyOnDroid"
     ).filter { !brezGoogla || it.first >= 3 }
 
     val oznakaPriporoceno = stringResource(R.string.safeer_chart_recommended)
@@ -106,6 +108,7 @@ fun SafeerStoreTopBar(
         0 -> oznakaAplikacije
         3 -> "🛡️ Safeer"
         4 -> "🤖 F-Droid"
+        5 -> "📦 IzzyOnDroid"
         else -> oznakaPosodobitve
     }
 

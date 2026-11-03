@@ -67,4 +67,11 @@
     <string name="safeer_open">Abrir</string>
     <string name="safeer_uninstall">Desinstalar</string>
     <string name="safeer_details_error">Los detalles no están disponibles ahora. Inténtalo de nuevo.</string>
+    <string name="safeer_izzy_desc">Aplicaciones de código abierto sin Google (%1$d para este dispositivo). Verificamos el índice y cada paquete con la firma de IzzyOnDroid.</string>
+    <string name="safeer_izzy_loading">Cargando el catálogo de IzzyOnDroid …</string>
+    <string name="safeer_izzy_downloading_index">Descargando y verificando el catálogo de IzzyOnDroid … %1$d %%</string>
+    <string name="safeer_izzy_sig_failed">El índice de IzzyOnDroid no ha superado la verificación de la firma.</string>
+    <string name="safeer_izzy_unavailable">IzzyOnDroid no está disponible. Comprueba la conexión e inténtalo de nuevo.</string>
+    <string name="safeer_izzy_verified_installing">Verificado (suma de comprobación y firmante de IzzyOnDroid), instalando …</string>
+    <string name="safeer_other_source">Instalada desde otra fuente (otra firma): actualízala desde la misma fuente.</string>
 </resources>

@@ -32,12 +32,39 @@ import org.json.JSONObject
 object FDroidVir {
 
     private const val TAG = "SafeerFDroid"
-    const val REPO = "https://f-droid.org/repo"
+
+    /**
+     * Odprt vir v obliki repozitorija F-Droid: [kljuc] = pripet SHA-256 potrdila, s katerim vir podpisuje entry.jar;
+     * brez ujemanja se kazalo ne prebere. [datoteke] = predpona datotek kataloga na napravi.
+     */
+    data class Repo(
+        val id: String,
+        val ime: String,
+        val url: String,
+        val kljuc: String,
+        val datoteke: String
+    )
 
     /** SHA-256 potrdila, s katerim F-Droid podpisuje repozitorij (entry.jar). */
     const val FDROID_KLJUC = "43238d512c1e5eb2d6569f4a3afbf5523418b82e0a3ed1552770abb9a9c9ccab"
 
-    private const val KATALOG = "fdroid-katalog.json"
+    /**
+     * IzzyOnDroid (lastnik 3. 11. 2026): odtis z uradne strani apt.izzysoft.de/fdroid/index/info in izmerjen na
+     * entry.jar repozitorija (keytool -printcert -jarfile, 3. 11. 2026) - enak.
+     */
+    const val IZZY_KLJUC = "3bf0d6abfeae2f401707b6d966be743bf0eee49c2561b9ba39073711f628937a"
+
+    val FDROID = Repo("fdroid", "F-Droid", "https://f-droid.org/repo", FDROID_KLJUC, "fdroid")
+    val IZZY = Repo(
+        "izzy",
+        "IzzyOnDroid",
+        "https://apt.izzysoft.de/fdroid/repo",
+        IZZY_KLJUC,
+        "izzy"
+    )
+    val VIRI = listOf(FDROID, IZZY)
+
+    fun repo(id: String): Repo = VIRI.firstOrNull { it.id == id } ?: FDROID
 
     data class Aplikacija(
         val paket: String,
@@ -51,7 +78,9 @@ object FDroidVir {
         val datoteka: String,
         val sha256: String,
         val velikost: Long,
-        val podpisniki: List<String>
+        val podpisniki: List<String>,
+        /** Vir ([Repo.id]): prenos, ikona in posodobitev samo iz tega vira. */
+        val vir: String = FDROID.id
     )
 
     data class Katalog(
@@ -60,8 +89,7 @@ object FDroidVir {
         val aplikacije: List<Aplikacija>
     )
 
-    @Volatile
-    private var vPomnilniku: Katalog? = null
+    private val vPomnilniku = java.util.concurrent.ConcurrentHashMap<String, Katalog>()
 
     private fun povezava(url: String): HttpURLConnection =
         (URL(url).openConnection() as HttpURLConnection).apply {
@@ -74,12 +102,12 @@ object FDroidVir {
     private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
 
     /** Shranjen katalog (brez omrezja); null, ce ga se ni. */
-    fun shranjen(context: Context): Katalog? {
-        vPomnilniku?.let { return it }
-        val f = File(context.filesDir, KATALOG)
+    fun shranjen(context: Context, vir: Repo = FDROID): Katalog? {
+        vPomnilniku[vir.id]?.let { return it }
+        val f = File(context.filesDir, "${vir.datoteke}-katalog.json")
         if (!f.isFile) return null
         return try {
-            izJson(JSONObject(f.readText())).also { vPomnilniku = it }
+            izJson(JSONObject(f.readText()), vir).also { vPomnilniku[vir.id] = it }
         } catch (e: Exception) {
             Log.w(TAG, "Shranjen katalog ni berljiv: ${e.javaClass.simpleName}")
             null
@@ -90,26 +118,33 @@ object FDroidVir {
      * Osvezi katalog z F-Droida, ce je na voljo novejsi. Vrne veljaven katalog (nov ali shranjen).
      * [napredek] dobi odstotek prenosa kazala.
      */
-    fun osvezi(context: Context, napredek: (Int) -> Unit = {}): Katalog {
-        val vnos = preberiVnos(context)
+    fun osvezi(context: Context, vir: Repo = FDROID, napredek: (Int) -> Unit = {}): Katalog {
+        val vnos = preberiVnos(context, vir)
         val zig = vnos.optLong("timestamp")
-        shranjen(context)?.let { if (it.zig == zig) return it }
+        shranjen(context, vir)?.let { if (it.zig == zig) return it }
         val kazalo = vnos.getJSONObject("index")
         val pricakovana = kazalo.getString("sha256").lowercase()
         val velikost = kazalo.optLong("size")
         val novi =
-            preberiKazalo(REPO + kazalo.getString("name"), pricakovana, velikost, zig, napredek)
-        File(context.filesDir, KATALOG).writeText(vJson(novi).toString())
-        vPomnilniku = novi
+            preberiKazalo(
+                vir,
+                vir.url + kazalo.getString("name"),
+                pricakovana,
+                velikost,
+                zig,
+                napredek
+            )
+        File(context.filesDir, "${vir.datoteke}-katalog.json").writeText(vJson(novi).toString())
+        vPomnilniku[vir.id] = novi
         return novi
     }
 
-    /** entry.jar: preverjen podpis F-Droida, vrne entry.json. */
-    private fun preberiVnos(context: Context): JSONObject {
-        val f = File(context.cacheDir, "fdroid-entry.jar")
-        val c = povezava("$REPO/entry.jar")
+    /** entry.jar: preverjen podpis vira (pripet odtis), vrne entry.json. */
+    private fun preberiVnos(context: Context, vir: Repo): JSONObject {
+        val f = File(context.cacheDir, "${vir.datoteke}-entry.jar")
+        val c = povezava("${vir.url}/entry.jar")
         try {
-            if (c.responseCode != 200) throw IOException("F-Droid ${c.responseCode}")
+            if (c.responseCode != 200) throw IOException("${vir.ime} ${c.responseCode}")
             c.inputStream.use { v -> f.outputStream().use { v.copyTo(it) } }
         } finally {
             c.disconnect()
@@ -123,10 +158,10 @@ object FDroidVir {
             val ok = podpisniki.any { p ->
                 p.signerCertPath.certificates.any {
                     hex(sha.digest(it.encoded)) ==
-                        FDROID_KLJUC
+                        vir.kljuc
                 }
             }
-            if (!ok) throw SecurityException("entry.jar ni podpisan s kljucem F-Droid")
+            if (!ok) throw SecurityException("entry.jar ni podpisan s kljucem ${vir.ime}")
             return JSONObject(besedilo)
         }
     }
@@ -160,6 +195,7 @@ object FDroidVir {
     }
 
     private fun preberiKazalo(
+        vir: Repo,
         url: String,
         pricakovana: String,
         velikost: Long,
@@ -173,7 +209,7 @@ object FDroidVir {
         val aplikacije = ArrayList<Aplikacija>(5000)
         val c = povezava(url)
         try {
-            if (c.responseCode != 200) throw IOException("F-Droid kazalo ${c.responseCode}")
+            if (c.responseCode != 200) throw IOException("${vir.ime} kazalo ${c.responseCode}")
             var prebrano = 0L
             var zadnji = -1
             val stevec = object : java.io.FilterInputStream(c.inputStream) {
@@ -227,7 +263,9 @@ object FDroidVir {
                             r.beginObject()
                             while (r.hasNext()) {
                                 val paket = r.nextName()
-                                preberiPaket(r, paket, sdk, abi)?.let { aplikacije += it }
+                                preberiPaket(r, paket, sdk, abi)?.let {
+                                    aplikacije += it.copy(vir = vir.id)
+                                }
                             }
                             r.endObject()
                         }
@@ -246,12 +284,12 @@ object FDroidVir {
         if (vsota !=
             pricakovana
         ) {
-            throw SecurityException("kazalo F-Droid se ne ujema s podpisanim vnosom")
+            throw SecurityException("kazalo ${vir.ime} se ne ujema s podpisanim vnosom")
         }
         aplikacije.sortByDescending { it.posodobljeno }
         Log.i(
             TAG,
-            "Katalog F-Droid: ${aplikacije.size} aplikacij za to napravo, ${zvrsti.size} zvrsti"
+            "Katalog ${vir.ime}: ${aplikacije.size} aplikacij za to napravo, ${zvrsti.size} zvrsti"
         )
         return Katalog(zig, zvrsti, aplikacije)
     }
@@ -406,16 +444,16 @@ object FDroidVir {
         return Razlicica(verzija, koda, datoteka, sha, velikost, podpisniki)
     }
 
-    fun ikonaUrl(a: Aplikacija): String? = a.ikona?.let { REPO + it }
+    fun ikonaUrl(a: Aplikacija): String? = a.ikona?.let { repo(a.vir).url + it }
 
     /** Prenese paket, preveri SHA-256 iz kazala, ime paketa in podpisnika iz kazala. */
     fun prenesiInPreveri(context: Context, a: Aplikacija, napredek: (Int) -> Unit): File {
-        val mapa = File(context.cacheDir, "fdroid-apk").apply { mkdirs() }
+        val mapa = File(context.cacheDir, "${repo(a.vir).datoteke}-apk").apply { mkdirs() }
         // Brisemo samo stare datoteke tega paketa; prenos drugega paketa lahko tece hkrati.
         mapa.listFiles { f -> f.name.startsWith("${a.paket}-") }?.forEach { it.delete() }
         val cilj = File(mapa, "${a.paket}-${a.verzijaKoda}.apk")
         val md = MessageDigest.getInstance("SHA-256")
-        val c = povezava(REPO + a.datoteka)
+        val c = povezava(repo(a.vir).url + a.datoteka)
         try {
             if (c.responseCode != 200) throw IOException("Prenos ${c.responseCode}")
             var preneseno = 0L
@@ -444,7 +482,7 @@ object FDroidVir {
         }
         if (hex(md.digest()) != a.sha256) {
             cilj.delete()
-            throw SecurityException("kontrolna vsota se ne ujema s kazalom F-Droid")
+            throw SecurityException("kontrolna vsota se ne ujema s kazalom ${repo(a.vir).ime}")
         }
         try {
             preveriPodpis(context, cilj, a)
@@ -471,9 +509,31 @@ object FDroidVir {
         info.signatures?.let { podpisi += it }
         val sha = MessageDigest.getInstance("SHA-256")
         if (podpisi.none { hex(sha.digest(it.toByteArray())) in a.podpisniki }) {
-            throw SecurityException("podpisnik ni tisti iz kazala F-Droid")
+            throw SecurityException("podpisnik ni tisti iz kazala ${repo(a.vir).ime}")
         }
     }
+
+    /** SHA-256 podpisnikov namescene aplikacije (prazno, ce ni namescena). */
+    @Suppress("DEPRECATION")
+    fun podpisnikiNamescene(context: Context, paket: String): Set<String> = try {
+        val zastavice = PackageManager.GET_SIGNATURES or
+            (if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else 0)
+        val info = context.packageManager.getPackageInfo(paket, zastavice)
+        val podpisi = mutableListOf<Signature>()
+        if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners?.let { podpisi += it }
+        info.signatures?.let { podpisi += it }
+        val sha = MessageDigest.getInstance("SHA-256")
+        podpisi.map { hex(sha.digest(it.toByteArray())) }.toSet()
+    } catch (_: PackageManager.NameNotFoundException) {
+        emptySet()
+    }
+
+    /**
+     * Posodobitev samo iz istega vira (lastnik 3. 11. 2026): ce je aplikacija namescena s podpisom, ki ga ta vir ne
+     * navaja, je iz drugega vira - namestitev bi Android zavrnil, zato je ne ponudimo. Ciste funkcije (OdprtiViriTest).
+     */
+    fun istiPodpis(namescena: Set<String>, izKazala: List<String>): Boolean = namescena.isEmpty() ||
+        namescena.any { it.lowercase() in izKazala.map { k -> k.lowercase() } }
 
     private fun vJson(k: Katalog): JSONObject {
         val apl = JSONArray()
@@ -494,7 +554,7 @@ object FDroidVir {
 
     private fun niz(a: JSONArray): List<String> = (0 until a.length()).map { a.getString(it) }
 
-    private fun izJson(o: JSONObject): Katalog {
+    private fun izJson(o: JSONObject, vir: Repo): Katalog {
         val zv = LinkedHashMap<String, String>()
         val zo = o.getJSONObject("zvrsti")
         zo.keys().forEach { zv[it] = zo.getString(it) }
@@ -504,7 +564,8 @@ object FDroidVir {
             Aplikacija(
                 a.getString("p"), a.getString("i"), a.optString("o"), niz(a.getJSONArray("z")),
                 a.optString("k").ifEmpty { null }, a.optLong("t"), a.optString("v"), a.optLong("c"),
-                a.getString("d"), a.getString("s"), a.optLong("b"), niz(a.getJSONArray("g"))
+                a.getString("d"), a.getString("s"), a.optLong("b"), niz(a.getJSONArray("g")),
+                vir.id
             )
         }
         return Katalog(o.getLong("zig"), zv, apl)

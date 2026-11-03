@@ -97,10 +97,10 @@ fun MainScreen(
     var selectedType by rememberSaveable {
         mutableIntStateOf(
             if (brezGoogla) {
-                if (initialTab == 4) 4 else 3
+                if (initialTab == 4 || initialTab == 5) initialTab else 3
             } else if (initialTab == 2) {
                 2
-            } else if (initialTab == 3 || initialTab == 4) {
+            } else if (initialTab in 3..5) {
                 initialTab
             } else if (initialTab == 0) {
                 0
@@ -271,6 +271,13 @@ fun MainScreen(
                         // F-Droid: drugi vir odprtih aplikacij (podpisano kazalo, preverjeni paketi)
                         selectedType == 4 -> {
                             com.aurora.store.compose.ui.safeer.FDroidScreen()
+                        }
+
+                        // IzzyOnDroid: drugi odprt vir v obliki F-Droid (pripet kljuc, lastnik 3. 11. 2026)
+                        selectedType == 5 -> {
+                            com.aurora.store.compose.ui.safeer.FDroidScreen(
+                                vir = com.aurora.store.data.safeer.FDroidVir.IZZY
+                            )
                         }
 
                         // 1) Posodobitve

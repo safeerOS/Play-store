@@ -74,6 +74,36 @@ import kotlinx.coroutines.launch
 
 private val Meta = Color(0xFF7EDCAB)
 
+/** Besedila vira (F-Droid ali IzzyOnDroid) v vseh jezikih trgovine. */
+internal class BesedilaVira(
+    val opis: Int,
+    val nalagam: Int,
+    val prenasam: Int,
+    val podpis: Int,
+    val nedosegljiv: Int,
+    val preverjeno: Int
+)
+
+internal fun besedila(vir: FDroidVir.Repo): BesedilaVira = if (vir.id == FDroidVir.IZZY.id) {
+    BesedilaVira(
+        R.string.safeer_izzy_desc,
+        R.string.safeer_izzy_loading,
+        R.string.safeer_izzy_downloading_index,
+        R.string.safeer_izzy_sig_failed,
+        R.string.safeer_izzy_unavailable,
+        R.string.safeer_izzy_verified_installing
+    )
+} else {
+    BesedilaVira(
+        R.string.safeer_fdroid_desc,
+        R.string.safeer_fdroid_loading,
+        R.string.safeer_fdroid_downloading_index,
+        R.string.safeer_fdroid_sig_failed,
+        R.string.safeer_fdroid_unavailable,
+        R.string.safeer_fdroid_verified_installing
+    )
+}
+
 class FDroidViewModel : ViewModel() {
 
     sealed interface Stanje {
@@ -87,26 +117,27 @@ class FDroidViewModel : ViewModel() {
     private var zacetek = false
     private val vTeku = mutableSetOf<String>()
 
-    fun nalozi(context: Context, sveze: Boolean = false) {
+    fun nalozi(context: Context, sveze: Boolean = false, vir: FDroidVir.Repo = FDroidVir.FDROID) {
         if (zacetek && !sveze) return
         zacetek = true
+        val b = besedila(vir)
         viewModelScope.launch(Dispatchers.IO) {
-            // Shranjen katalog takoj (po vzoru posterjev), nov z F-Droida v ozadju.
-            FDroidVir.shranjen(context)?.let { _stanje.value = Stanje.Pripravljen(it) }
+            // Shranjen katalog takoj (po vzoru posterjev), nov z vira v ozadju.
+            FDroidVir.shranjen(context, vir)?.let { _stanje.value = Stanje.Pripravljen(it) }
             try {
-                val k = FDroidVir.osvezi(context) { o ->
+                val k = FDroidVir.osvezi(context, vir) { o ->
                     if (_stanje.value !is Stanje.Pripravljen) _stanje.value = Stanje.Nalagam(o)
                 }
                 _stanje.value = Stanje.Pripravljen(k)
             } catch (e: SecurityException) {
                 if (_stanje.value !is Stanje.Pripravljen) {
                     _stanje.value =
-                        Stanje.Napaka(context.getString(R.string.safeer_fdroid_sig_failed))
+                        Stanje.Napaka(context.getString(b.podpis))
                 }
             } catch (e: Exception) {
                 if (_stanje.value !is Stanje.Pripravljen) {
                     _stanje.value =
-                        Stanje.Napaka(context.getString(R.string.safeer_fdroid_unavailable))
+                        Stanje.Napaka(context.getString(b.nedosegljiv))
                 }
             }
         }
@@ -125,7 +156,7 @@ class FDroidViewModel : ViewModel() {
                 }
                 SafeerIzdaje.sporoci(
                     a.paket,
-                    context.getString(R.string.safeer_fdroid_verified_installing)
+                    context.getString(besedila(FDroidVir.repo(a.vir)).preverjeno)
                 )
                 SafeerIzdaje.namesti(context, f, a.paket)
             } catch (e: SecurityException) {
@@ -148,7 +179,10 @@ private const val VSE = ""
 private const val SIRINA_VRSTICE = 240
 
 @Composable
-fun FDroidScreen(vm: FDroidViewModel = viewModel()) {
+fun FDroidScreen(
+    vir: FDroidVir.Repo = FDroidVir.FDROID,
+    vm: FDroidViewModel = viewModel(key = "vir_" + vir.id)
+) {
     val context = LocalContext.current.applicationContext
     val stanje by vm.stanje.collectAsStateWithLifecycle()
     var zvrst by rememberSaveable { mutableStateOf(VSE) }
@@ -157,21 +191,22 @@ fun FDroidScreen(vm: FDroidViewModel = viewModel()) {
     // zvrsti v stranski vrstici: GOR/DOL po zvrsteh (fokus izbere zvrst), DESNO v mrezo, LEVO nazaj na izbrano zvrst.
     // Telefon in tablica (dotik) ostaneta pri vodoravni vrsti.
     val tv = remember { PackageUtil.isTv(context) }
-    LaunchedEffect(Unit) { vm.nalozi(context) }
+    val b = besedila(vir)
+    LaunchedEffect(Unit) { vm.nalozi(context, vir = vir) }
 
     when (val s = stanje) {
         is FDroidViewModel.Stanje.Nalagam -> Sredina(
             if (s.odstotek > 0) {
-                stringResource(R.string.safeer_fdroid_downloading_index, s.odstotek)
+                stringResource(b.prenasam, s.odstotek)
             } else {
-                stringResource(R.string.safeer_fdroid_loading)
+                stringResource(b.nalagam)
             }
         )
         is FDroidViewModel.Stanje.Napaka -> Column(Modifier.padding(16.dp)) {
             Text(s.besedilo, color = Color.White, fontSize = 16.sp)
             Spacer(Modifier.height(10.dp))
             SafeerGumb(stringResource(R.string.safeer_retry), true) {
-                vm.nalozi(context, sveze = true)
+                vm.nalozi(context, sveze = true, vir = vir)
             }
         }
         is FDroidViewModel.Stanje.Pripravljen -> {
@@ -198,6 +233,7 @@ fun FDroidScreen(vm: FDroidViewModel = viewModel()) {
                 Row(Modifier.fillMaxSize()) {
                     StranskaVrstica(gumbi, zvrst, izbranaFokus) { zvrst = it }
                     Mreza(
+                        vir = vir,
                         k = k,
                         vidne = vidne,
                         zvrst = zvrst,
@@ -209,6 +245,7 @@ fun FDroidScreen(vm: FDroidViewModel = viewModel()) {
                 }
             } else {
                 Mreza(
+                    vir = vir,
                     k = k,
                     vidne = vidne,
                     zvrst = zvrst,
@@ -267,6 +304,7 @@ private fun StranskaVrstica(
 
 @Composable
 private fun Mreza(
+    vir: FDroidVir.Repo,
     k: FDroidVir.Katalog,
     vidne: List<FDroidVir.Aplikacija>,
     zvrst: String,
@@ -285,13 +323,13 @@ private fun Mreza(
         item {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 Text(
-                    "F-Droid",
+                    vir.ime,
                     color = Color.White,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    stringResource(R.string.safeer_fdroid_desc, k.aplikacije.size),
+                    stringResource(besedila(vir).opis, k.aplikacije.size),
                     color = Color(0xB3FFFFFF),
                     fontSize = 13.sp
                 )
@@ -325,7 +363,19 @@ internal fun FDroidPodrobnosti(a: FDroidVir.Aplikacija, vm: FDroidViewModel, zap
     val context = LocalContext.current.applicationContext
     val sporocila by SafeerIzdaje.sporocila.collectAsStateWithLifecycle()
     val namescena = remember(a, sporocila) { SafeerIzdaje.namescena(context, a.paket) }
-    val potrebno = namescena == null || SafeerIzdaje.novejsa(a.verzija, namescena)
+    val vir = FDroidVir.repo(a.vir)
+    // Posodobitev samo iz istega vira: namescena z drugim podpisom (drug vir) se ne ponudi (lastnik 3. 11. 2026).
+    val istiVir = remember(a, sporocila) {
+        FDroidVir.istiPodpis(FDroidVir.podpisnikiNamescene(context, a.paket), a.podpisniki)
+    }
+    val potrebno = istiVir && (namescena == null || SafeerIzdaje.novejsa(a.verzija, namescena))
+    val prviGumb = remember { FocusRequester() }
+    // Zunanji pregled 3. 11. 2026: okno je imelo prazen confirmButton in fokus ni bil na gumbu.
+    LaunchedEffect(Unit) {
+        try {
+            prviGumb.requestFocus()
+        } catch (_: Exception) {}
+    }
     AlertDialog(
         onDismissRequest = zapri,
         containerColor = Color(0xFF141C1E),
@@ -347,19 +397,36 @@ internal fun FDroidPodrobnosti(a: FDroidVir.Aplikacija, vm: FDroidViewModel, zap
                     fontSize = 14.sp
                 )
                 // Pred namestitvijo tudi paket in vir (zunanji pregled 3. 11. 2026).
-                Text("F-Droid  ·  ${a.paket}", color = Color(0xCCFFFFFF), fontSize = 14.sp)
+                Text("${vir.ime}  ·  ${a.paket}", color = Color(0xCCFFFFFF), fontSize = 14.sp)
+                if (!istiVir) {
+                    Text(
+                        stringResource(R.string.safeer_other_source),
+                        color = Meta,
+                        fontSize = 14.sp
+                    )
+                }
                 sporocila[a.paket]?.let { Text(it, color = Meta, fontSize = 13.sp) }
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SafeerGumb(
                         when {
+                            !istiVir -> stringResource(R.string.safeer_close)
                             namescena == null -> stringResource(R.string.safeer_install)
                             potrebno -> stringResource(R.string.safeer_update)
                             else -> stringResource(R.string.safeer_latest)
                         },
-                        potrebno
-                    ) { if (potrebno) vm.namesti(context, a) }
-                    SafeerGumb(stringResource(R.string.safeer_close), false, onClick = zapri)
+                        potrebno,
+                        Modifier.focusRequester(prviGumb)
+                    ) {
+                        if (potrebno) {
+                            vm.namesti(context, a)
+                        } else if (!istiVir) {
+                            zapri()
+                        }
+                    }
+                    if (istiVir) {
+                        SafeerGumb(stringResource(R.string.safeer_close), false, onClick = zapri)
+                    }
                 }
             }
         },

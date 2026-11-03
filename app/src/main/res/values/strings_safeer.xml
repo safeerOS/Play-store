@@ -67,4 +67,11 @@
     <string name="safeer_open">Open</string>
     <string name="safeer_uninstall">Uninstall</string>
     <string name="safeer_details_error">Details are not available right now. Please try again.</string>
+    <string name="safeer_izzy_desc">Open-source apps without Google (%1$d for this device). The index and every package are verified with the IzzyOnDroid signature.</string>
+    <string name="safeer_izzy_loading">Loading the IzzyOnDroid catalogue …</string>
+    <string name="safeer_izzy_downloading_index">Downloading and verifying the IzzyOnDroid catalogue … %1$d %%</string>
+    <string name="safeer_izzy_sig_failed">The IzzyOnDroid index failed signature verification.</string>
+    <string name="safeer_izzy_unavailable">IzzyOnDroid is unreachable. Check your connection and try again.</string>
+    <string name="safeer_izzy_verified_installing">Verified (checksum and IzzyOnDroid signer), installing …</string>
+    <string name="safeer_other_source">Installed from another source (different signature) - update it from the same source.</string>
 </resources>

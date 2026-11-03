@@ -67,4 +67,11 @@
     <string name="safeer_open">Odpri</string>
     <string name="safeer_uninstall">Odstrani</string>
     <string name="safeer_details_error">Podrobnosti trenutno niso na voljo. Poskusite znova.</string>
+    <string name="safeer_izzy_desc">Odprte aplikacije brez Googla (%1$d za to napravo). Kazalo in vsak paket preverimo s podpisom IzzyOnDroid.</string>
+    <string name="safeer_izzy_loading">Nalagam katalog IzzyOnDroid …</string>
+    <string name="safeer_izzy_downloading_index">Prenašam in preverjam katalog IzzyOnDroid … %1$d %%</string>
+    <string name="safeer_izzy_sig_failed">Kazalo IzzyOnDroid ni prestalo preverbe podpisa.</string>
+    <string name="safeer_izzy_unavailable">IzzyOnDroid ni dosegljiv. Preveri povezavo in poskusi znova.</string>
+    <string name="safeer_izzy_verified_installing">Preverjeno (vsota in podpisnik IzzyOnDroid), nameščam …</string>
+    <string name="safeer_other_source">Nameščeno iz drugega vira (drug podpis) - posodobi jo iz istega vira.</string>
 </resources>

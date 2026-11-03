@@ -80,13 +80,18 @@ private fun shrani(context: Context, poizvedba: String): List<String> {
 @Composable
 fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
     val context = LocalContext.current.applicationContext
-    val vmF: FDroidViewModel = viewModel()
+    val vmF: FDroidViewModel = viewModel(key = "vir_fdroid")
+    val vmI: FDroidViewModel = viewModel(key = "vir_izzy")
     val vmS: SafeerViewModel = viewModel()
     val stanjeF by vmF.stanje.collectAsStateWithLifecycle()
+    val stanjeI by vmI.stanje.collectAsStateWithLifecycle()
     val stanjeS by vmS.stanje.collectAsStateWithLifecycle()
     val sporocila by SafeerIzdaje.sporocila.collectAsStateWithLifecycle()
     val namescenih by SafeerIzdaje.namestitve.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { vmF.nalozi(context) }
+    LaunchedEffect(Unit) {
+        vmF.nalozi(context, vir = FDroidVir.FDROID)
+        vmI.nalozi(context, vir = FDroidVir.IZZY)
+    }
     LaunchedEffect(namescenih) { vmS.nalozi(context) }
 
     var q by rememberSaveable { mutableStateOf("") }
@@ -107,6 +112,11 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
         katalog?.let { SafeerLupa.najboljsi(it.aplikacije, q, NAJVEC_FDROID) { a -> a.ime } }
             .orEmpty()
     }
+    val katalogI = (stanjeI as? FDroidViewModel.Stanje.Pripravljen)?.katalog
+    val zadetkiI = remember(katalogI, q) {
+        katalogI?.let { SafeerLupa.najboljsi(it.aplikacije, q, NAJVEC_FDROID) { a -> a.ime } }
+            .orEmpty()
+    }
     val zadetkiS = remember(stanjeS, q) {
         (stanjeS as? SafeerViewModel.Stanje.Seznam)?.vrstice
             ?.let { SafeerLupa.najboljsi(it, q, Int.MAX_VALUE) { v -> v.paket.ime } }
@@ -114,7 +124,9 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
     }
     val mreza = safeerMreza(LocalConfiguration.current.screenWidthDp)
     val vrsticeF = remember(zadetkiF, mreza.stolpci) { zadetkiF.chunked(mreza.stolpci) }
-    val iscem = stanjeF is FDroidViewModel.Stanje.Nalagam
+    val vrsticeI = remember(zadetkiI, mreza.stolpci) { zadetkiI.chunked(mreza.stolpci) }
+    val iscem =
+        stanjeF is FDroidViewModel.Stanje.Nalagam || stanjeI is FDroidViewModel.Stanje.Nalagam
 
     val naZadetke = {
         zgodovina = shrani(context, q)
@@ -223,7 +235,7 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
                 }
             }
             if (zadetkiF.isNotEmpty()) {
-                item { Naslov("F-Droid") }
+                item { Naslov(FDroidVir.FDROID.ime) }
                 items(vrsticeF.size, key = { "f_$it" }) { i ->
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -238,7 +250,23 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
                     }
                 }
             }
-            if (zadetkiF.isEmpty() && zadetkiS.isEmpty()) {
+            if (zadetkiI.isNotEmpty()) {
+                item { Naslov(FDroidVir.IZZY.ime) }
+                items(vrsticeI.size, key = { "i_$it" }) { i ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        for (a in vrsticeI[i]) {
+                            Kartica(a, mreza.sirina) {
+                                zgodovina = shrani(context, q)
+                                izbrana = a
+                            }
+                        }
+                    }
+                }
+            }
+            if (zadetkiF.isEmpty() && zadetkiI.isEmpty() && zadetkiS.isEmpty()) {
                 item {
                     Naslov(
                         if (iscem) {
@@ -252,7 +280,9 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
         }
     }
 
-    izbrana?.let { a -> FDroidPodrobnosti(a, vmF) { izbrana = null } }
+    izbrana?.let { a ->
+        FDroidPodrobnosti(a, if (a.vir == FDroidVir.IZZY.id) vmI else vmF) { izbrana = null }
+    }
 }
 
 @Composable

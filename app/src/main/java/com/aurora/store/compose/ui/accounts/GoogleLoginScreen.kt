@@ -89,6 +89,9 @@ private const val JS_DALJINEC = """
         }
         document.addEventListener('keydown', function(e) {
             var a = document.activeElement;
+            // N5: izbirni seznam, urejevalno polje in seznam z vlogo listbox/option puscice potrebujejo sami.
+            if (a && (a.tagName == 'SELECT' || a.isContentEditable ||
+                    (a.closest && a.closest('[role=listbox],[role=option],[contenteditable]')))) return;
             var vnos = a && (a.tagName == 'INPUT' || a.tagName == 'TEXTAREA');
             var k = 0;
             if (e.key == 'ArrowDown') k = 1;

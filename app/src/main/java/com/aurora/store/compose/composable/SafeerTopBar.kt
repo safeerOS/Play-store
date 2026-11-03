@@ -223,16 +223,15 @@ fun SafeerStoreTopBar(
 
         Spacer(Modifier.width(8.dp))
 
-        // 4) Gumbi na desni: Iskanje, Prenosi, Meni
-        if (!brezGoogla) {
-            SafeerTopBarIconButton(
-                iconRes = R.drawable.ic_round_search,
-                contentDescription = stringResource(R.string.action_search),
-                onClick = onSearchClick
-            )
+        // 4) Gumbi na desni: Iskanje, Prenosi, Meni. Lupa je vedno (lastnik 3. 11. 2026: brez seje Google je bila
+        // skrita, iskanja po imenu ni bilo); isce v virih Safeer in F-Droid, s sejo tudi v Google Play.
+        SafeerTopBarIconButton(
+            iconRes = R.drawable.ic_round_search,
+            contentDescription = stringResource(R.string.action_search),
+            onClick = onSearchClick
+        )
 
-            Spacer(Modifier.width(6.dp))
-        }
+        Spacer(Modifier.width(6.dp))
 
         SafeerTopBarIconButton(
             iconRes = R.drawable.ic_download_manager,

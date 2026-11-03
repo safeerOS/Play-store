@@ -127,6 +127,18 @@ fun AppDetailsScreen(
 ) {
     val context = LocalContext.current
 
+    // Brez seje Google podatki z naprave ali poziv k prijavi, brez klica gplayapi (lastnik 3. 11. 2026).
+    val podrobnosti = remember(packageName) {
+        com.aurora.store.data.safeer.SafeerGoogle.podrobnosti(
+            viewModel.authProvider.imaGoogleSejo,
+            PackageUtil.isInstalled(context, packageName)
+        )
+    }
+    if (podrobnosti != com.aurora.store.data.safeer.SafeerGoogle.Podrobnosti.GOOGLE) {
+        com.aurora.store.compose.ui.safeer.SafeerPodrobnostiNaprave(packageName, onNavigateTo)
+        return
+    }
+
     val app by viewModel.app.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val featuredReviews by viewModel.featuredReviews.collectAsStateWithLifecycle()
@@ -184,8 +196,8 @@ fun AppDetailsScreen(
     ) { currentState ->
         when {
             currentState is AppState.Error ->
+                // Surovo besedilo izjeme ne gre uporabniku (prej »Attempt to invoke virtual method ...«).
                 ScreenContentError(
-                    message = currentState.message,
                     onRetry = { viewModel.fetchAppDetails(packageName) }
                 )
 
@@ -294,7 +306,7 @@ private fun ScreenContentError(message: String? = null, onRetry: (() -> Unit)? =
         Placeholder(
             modifier = Modifier.padding(paddingValues),
             painter = painterResource(R.drawable.ic_refresh),
-            message = message ?: stringResource(R.string.toast_app_unavailable),
+            message = message ?: stringResource(R.string.safeer_details_error),
             actionLabel = onRetry?.let { stringResource(R.string.action_retry) },
             onAction = onRetry
         )

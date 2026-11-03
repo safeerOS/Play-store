@@ -152,7 +152,11 @@ fun SafeerScreen(vm: SafeerViewModel = viewModel()) {
                 Text(stringResource(R.string.safeer_loading_releases), color = Color(0xB3FFFFFF), fontSize = 15.sp)
             }
             is SafeerViewModel.Stanje.Napaka -> item {
-                Kartica(naslov = s.besedilo, opis = "", desno = stringResource(R.string.safeer_retry)) {
+                SafeerKartica(
+                    naslov = s.besedilo,
+                    opis = "",
+                    desno = stringResource(R.string.safeer_retry)
+                ) {
                     vm.nalozi(context, sveze = true)
                 }
             }
@@ -188,7 +192,7 @@ fun SafeerScreen(vm: SafeerViewModel = viewModel()) {
                         v.namesceno == null -> stringResource(R.string.safeer_install)
                         else -> stringResource(R.string.safeer_latest)
                     }
-                    Kartica(
+                    SafeerKartica(
                         naslov = v.paket.ime,
                         opis = opis,
                         stanje = sporocila[v.paket.paket],
@@ -202,7 +206,7 @@ fun SafeerScreen(vm: SafeerViewModel = viewModel()) {
 }
 
 @Composable
-private fun Kartica(
+internal fun SafeerKartica(
     naslov: String,
     opis: String,
     desno: String,

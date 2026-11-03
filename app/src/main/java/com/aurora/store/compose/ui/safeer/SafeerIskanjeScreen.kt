@@ -1,0 +1,258 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Safeer OS
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+package com.aurora.store.compose.ui.safeer
+
+import android.content.Context
+import android.view.KeyEvent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.aurora.store.R
+import com.aurora.store.compose.composable.SafeerGumb
+import com.aurora.store.compose.composable.SafeerMeta
+import com.aurora.store.compose.composable.safeerMreza
+import com.aurora.store.compose.navigation.Destination
+import com.aurora.store.data.safeer.FDroidVir
+import com.aurora.store.data.safeer.SafeerIzdaje
+import com.aurora.store.data.safeer.SafeerLupa
+
+private const val NASTAVITVE = "safeer_lupa"
+private const val KLJUC_ZGODOVINE = "zgodovina"
+private const val NAJVEC_FDROID = 60
+
+private fun zgodovina(context: Context): List<String> = SafeerLupa.ocistiZgodovino(
+    context.getSharedPreferences(NASTAVITVE, Context.MODE_PRIVATE)
+        .getString(KLJUC_ZGODOVINE, "").orEmpty().split('\n')
+)
+
+private fun shrani(context: Context, poizvedba: String): List<String> {
+    val nova = SafeerLupa.dodajVZgodovino(zgodovina(context), poizvedba)
+    context.getSharedPreferences(NASTAVITVE, Context.MODE_PRIVATE).edit()
+        .putString(KLJUC_ZGODOVINE, nova.joinToString("\n")).apply()
+    return nova
+}
+
+/**
+ * Lupa Safeer Play Store (lastnik 3. 11. 2026): iskanje aplikacij po IMENU v virih Safeer in F-Droid, sproti ob vsaki
+ * crki, brez omrezja (katalog F-Droid je ze na napravi). Prej je bila lupa brez seje Google skrita, s sejo pa je iskala
+ * samo v Google Play. S sejo Google je prva vrstica »Isci v Google Play: <q>« (ista poizvedba, brez ponovnega tipkanja).
+ * Daljinec: polje ima fokus ob odprtju, Isci na tipkovnici ali DOL gre na zadetke, Nazaj najprej skrije tipkovnico.
+ */
+@Composable
+fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val vmF: FDroidViewModel = viewModel()
+    val vmS: SafeerViewModel = viewModel()
+    val stanjeF by vmF.stanje.collectAsStateWithLifecycle()
+    val stanjeS by vmS.stanje.collectAsStateWithLifecycle()
+    val sporocila by SafeerIzdaje.sporocila.collectAsStateWithLifecycle()
+    val namescenih by SafeerIzdaje.namestitve.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vmF.nalozi(context) }
+    LaunchedEffect(namescenih) { vmS.nalozi(context) }
+
+    var q by rememberSaveable { mutableStateOf("") }
+    var zgodovina by remember { mutableStateOf(zgodovina(context)) }
+    var izbrana by remember { mutableStateOf<FDroidVir.Aplikacija?>(null) }
+    val polje = remember { FocusRequester() }
+    val tipkovnica = LocalSoftwareKeyboardController.current
+    val fokus = LocalFocusManager.current
+    LaunchedEffect(Unit) {
+        try {
+            polje.requestFocus()
+            tipkovnica?.show()
+        } catch (_: Exception) {}
+    }
+
+    val katalog = (stanjeF as? FDroidViewModel.Stanje.Pripravljen)?.katalog
+    val zadetkiF = remember(katalog, q) {
+        katalog?.let { SafeerLupa.najboljsi(it.aplikacije, q, NAJVEC_FDROID) { a -> a.ime } }
+            .orEmpty()
+    }
+    val zadetkiS = remember(stanjeS, q) {
+        (stanjeS as? SafeerViewModel.Stanje.Seznam)?.vrstice
+            ?.let { SafeerLupa.najboljsi(it, q, Int.MAX_VALUE) { v -> v.paket.ime } }
+            .orEmpty()
+    }
+    val mreza = safeerMreza(LocalConfiguration.current.screenWidthDp)
+    val vrsticeF = remember(zadetkiF, mreza.stolpci) { zadetkiF.chunked(mreza.stolpci) }
+    val iscem = stanjeF is FDroidViewModel.Stanje.Nalagam
+
+    val naZadetke = {
+        zgodovina = shrani(context, q)
+        tipkovnica?.hide()
+        fokus.moveFocus(FocusDirection.Down)
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF0D1214)),
+        contentPadding = PaddingValues(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item {
+            OutlinedTextField(
+                value = q,
+                onValueChange = { q = it },
+                singleLine = true,
+                placeholder = { Text(stringResource(R.string.safeer_search_hint)) },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { naZadetke() }),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White,
+                    focusedBorderColor = SafeerMeta,
+                    cursorColor = SafeerMeta
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .focusRequester(polje)
+                    .onPreviewKeyEvent { e ->
+                        val n = e.nativeKeyEvent
+                        when {
+                            n.action != KeyEvent.ACTION_DOWN -> false
+                            n.keyCode == KeyEvent.KEYCODE_DPAD_DOWN -> {
+                                tipkovnica?.hide()
+                                fokus.moveFocus(FocusDirection.Down)
+                            }
+                            // OK na polju (tipkovnica skrita): spet odpre tipkovnico.
+                            n.keyCode == KeyEvent.KEYCODE_DPAD_CENTER -> {
+                                tipkovnica?.show()
+                                true
+                            }
+                            else -> false
+                        }
+                    }
+            )
+        }
+        if (q.isBlank()) {
+            if (zgodovina.isNotEmpty()) {
+                item { Naslov(stringResource(R.string.safeer_search_history)) }
+                items(zgodovina, key = { "z_$it" }) { z ->
+                    SafeerGumb(
+                        z,
+                        false,
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                    ) { q = z }
+                }
+            }
+        } else {
+            if (google) {
+                item {
+                    SafeerGumb(
+                        stringResource(R.string.safeer_search_google, q.trim()),
+                        true,
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                    ) {
+                        zgodovina = shrani(context, q)
+                        onNavigateTo(Destination.Search(q.trim()))
+                    }
+                }
+            }
+            if (zadetkiS.isNotEmpty()) {
+                item { Naslov(stringResource(R.string.safeer_apps_title)) }
+                items(zadetkiS, key = { "s_" + it.paket.paket }) { v ->
+                    val desno = when {
+                        v.posodobitev -> stringResource(R.string.safeer_update)
+                        v.namesceno == null -> stringResource(R.string.safeer_install)
+                        else -> stringResource(R.string.safeer_latest)
+                    }
+                    Row(Modifier.padding(horizontal = 16.dp)) {
+                        SafeerKartica(
+                            naslov = v.paket.ime,
+                            opis = stringResource(
+                                R.string.safeer_available_version,
+                                v.paket.verzija
+                            ),
+                            stanje = sporocila[v.paket.paket],
+                            desno = desno,
+                            poudarek = v.potrebno
+                        ) {
+                            zgodovina = shrani(context, q)
+                            if (v.potrebno) vmS.namesti(context, v)
+                        }
+                    }
+                }
+            }
+            if (zadetkiF.isNotEmpty()) {
+                item { Naslov("F-Droid") }
+                items(vrsticeF.size, key = { "f_$it" }) { i ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        for (a in vrsticeF[i]) {
+                            Kartica(a, mreza.sirina) {
+                                zgodovina = shrani(context, q)
+                                izbrana = a
+                            }
+                        }
+                    }
+                }
+            }
+            if (zadetkiF.isEmpty() && zadetkiS.isEmpty()) {
+                item {
+                    Naslov(
+                        if (iscem) {
+                            stringResource(R.string.safeer_search_loading)
+                        } else {
+                            stringResource(R.string.safeer_search_no_results, q.trim())
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    izbrana?.let { a -> FDroidPodrobnosti(a, vmF) { izbrana = null } }
+}
+
+@Composable
+private fun Naslov(besedilo: String) {
+    Text(
+        besedilo,
+        modifier = Modifier.padding(horizontal = 16.dp),
+        color = Color(0xCCFFFFFF),
+        fontSize = 15.sp,
+        fontWeight = FontWeight.Bold
+    )
+}

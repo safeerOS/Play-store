@@ -36,7 +36,10 @@ sealed class Screen : NavKey, Parcelable {
     data class AppDetails(val packageName: String) : Screen()
 
     @Serializable
-    data object Search : Screen()
+    data class Search(val poizvedba: String = "") : Screen()
+
+    @Serializable
+    data class SafeerIskanje(val google: Boolean = false) : Screen()
 
     @Serializable
     data class PermissionRationale(val requiredPermissions: Set<PermissionType>) : Screen()

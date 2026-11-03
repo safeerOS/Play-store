@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,7 +24,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,8 +39,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -51,9 +59,13 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.aurora.store.R
+import com.aurora.store.compose.composable.SafeerGumb
+import com.aurora.store.compose.composable.SafeerMreza
 import com.aurora.store.compose.composable.rememberSafeerMreza
+import com.aurora.store.compose.composable.safeerMreza
 import com.aurora.store.data.safeer.FDroidVir
 import com.aurora.store.data.safeer.SafeerIzdaje
+import com.aurora.store.util.PackageUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -132,13 +144,19 @@ class FDroidViewModel : ViewModel() {
 
 private const val VSE = ""
 
+/** Sirina stranske vrstice zvrsti na TV (dp). */
+private const val SIRINA_VRSTICE = 240
+
 @Composable
 fun FDroidScreen(vm: FDroidViewModel = viewModel()) {
     val context = LocalContext.current.applicationContext
     val stanje by vm.stanje.collectAsStateWithLifecycle()
-    val sporocila by SafeerIzdaje.sporocila.collectAsStateWithLifecycle()
     var zvrst by rememberSaveable { mutableStateOf(VSE) }
     var izbrana by remember { mutableStateOf<FDroidVir.Aplikacija?>(null) }
+    // Lastnik 3. 11. 2026: na TV je bila vodoravna vrsta zvrsti predolga za daljinec (v nedogled levo/desno). Na TV so
+    // zvrsti v stranski vrstici: GOR/DOL po zvrsteh (fokus izbere zvrst), DESNO v mrezo, LEVO nazaj na izbrano zvrst.
+    // Telefon in tablica (dotik) ostaneta pri vodoravni vrsti.
+    val tv = remember { PackageUtil.isTv(context) }
     LaunchedEffect(Unit) { vm.nalozi(context) }
 
     when (val s = stanje) {
@@ -152,7 +170,9 @@ fun FDroidScreen(vm: FDroidViewModel = viewModel()) {
         is FDroidViewModel.Stanje.Napaka -> Column(Modifier.padding(16.dp)) {
             Text(s.besedilo, color = Color.White, fontSize = 16.sp)
             Spacer(Modifier.height(10.dp))
-            Gumb(stringResource(R.string.safeer_retry), true) { vm.nalozi(context, sveze = true) }
+            SafeerGumb(stringResource(R.string.safeer_retry), true) {
+                vm.nalozi(context, sveze = true)
+            }
         }
         is FDroidViewModel.Stanje.Pripravljen -> {
             val k = s.katalog
@@ -165,98 +185,184 @@ fun FDroidScreen(vm: FDroidViewModel = viewModel()) {
             val vidne = remember(k, zvrst) {
                 if (zvrst == VSE) k.aplikacije else k.aplikacije.filter { zvrst in it.zvrsti }
             }
-            val mreza = rememberSafeerMreza()
-            val vrstice = remember(vidne, mreza.stolpci) { vidne.chunked(mreza.stolpci) }
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                item {
-                    Column(Modifier.padding(horizontal = 16.dp)) {
-                        Text(
-                            "F-Droid",
-                            color = Color.White,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            stringResource(R.string.safeer_fdroid_desc, k.aplikacije.size),
-                            color = Color(0xB3FFFFFF),
-                            fontSize = 13.sp
-                        )
-                    }
+            val vse = stringResource(R.string.action_filter_all)
+            val gumbi = remember(zvrsti, stevila, vse) {
+                listOf(VSE to vse) + zvrsti.map { (id, ime) -> id to "$ime · ${stevila[id] ?: 0}" }
+            }
+            if (tv) {
+                val sirinaZaslona = LocalConfiguration.current.screenWidthDp
+                val mreza = remember(sirinaZaslona) {
+                    safeerMreza(sirinaZaslona - SIRINA_VRSTICE - 8)
                 }
-                item {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        item {
-                            Gumb(stringResource(R.string.action_filter_all), zvrst == VSE) {
-                                zvrst = VSE
+                val izbranaFokus = remember { FocusRequester() }
+                Row(Modifier.fillMaxSize()) {
+                    StranskaVrstica(gumbi, zvrst, izbranaFokus) { zvrst = it }
+                    Mreza(
+                        k = k,
+                        vidne = vidne,
+                        zvrst = zvrst,
+                        mreza = mreza,
+                        levo = izbranaFokus,
+                        modifier = Modifier.weight(1f),
+                        vrsticaZvrsti = null
+                    ) { izbrana = it }
+                }
+            } else {
+                Mreza(
+                    k = k,
+                    vidne = vidne,
+                    zvrst = zvrst,
+                    mreza = rememberSafeerMreza(),
+                    levo = null,
+                    modifier = Modifier.fillMaxSize(),
+                    vrsticaZvrsti = {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(gumbi, key = { it.first }) { (id, oznaka) ->
+                                SafeerGumb(oznaka, zvrst == id) { zvrst = id }
                             }
                         }
-                        items(zvrsti, key = { it.key }) { (id, ime) ->
-                            Gumb("$ime · ${stevila[id] ?: 0}", zvrst == id) { zvrst = id }
-                        }
                     }
-                }
-                items(vrstice.size, key = { "fd_$zvrst$it" }) { i ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        for (a in vrstice[i]) {
-                            Kartica(a, mreza.sirina) { izbrana = a }
-                        }
-                    }
-                }
+                ) { izbrana = it }
             }
         }
     }
 
-    izbrana?.let { a ->
-        val namescena = remember(a, sporocila) { SafeerIzdaje.namescena(context, a.paket) }
-        val potrebno = namescena == null || SafeerIzdaje.novejsa(a.verzija, namescena)
-        AlertDialog(
-            onDismissRequest = { izbrana = null },
-            containerColor = Color(0xFF141C1E),
-            title = { Text(a.ime, color = Meta, fontWeight = FontWeight.Bold) },
-            text = {
-                Column {
-                    Text(a.opis, color = Color.White, fontSize = 14.sp)
-                    Spacer(Modifier.height(8.dp))
-                    val nameBesedilo = if (namescena != null) {
-                        stringResource(R.string.safeer_installed_version, namescena) + "  ·  "
-                    } else {
-                        ""
-                    }
-                    Text(
-                        nameBesedilo +
-                            stringResource(R.string.safeer_available_version, a.verzija) +
-                            "  ·  ${a.velikost / (1024 * 1024)} MB",
-                        color = Color(0xCCFFFFFF),
-                        fontSize = 13.sp
-                    )
-                    sporocila[a.paket]?.let { Text(it, color = Meta, fontSize = 13.sp) }
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Gumb(
-                            when {
-                                namescena == null -> stringResource(R.string.safeer_install)
-                                potrebno -> stringResource(R.string.safeer_update)
-                                else -> stringResource(R.string.safeer_latest)
-                            },
-                            potrebno
-                        ) { if (potrebno) vm.namesti(context, a) }
-                        Gumb(stringResource(R.string.safeer_close), false) { izbrana = null }
-                    }
-                }
-            },
-            confirmButton = {}
-        )
+    izbrana?.let { a -> FDroidPodrobnosti(a, vm) { izbrana = null } }
+}
+
+/**
+ * Stranska vrstica zvrsti (TV): Column z drsenjem, ne LazyColumn - vsi gumbi so sestavljeni, zato je izbrana zvrst vedno
+ * dosegljiva cilju LEVO iz mreze ([izbranaFokus]); zvrsti je nekaj deset.
+ */
+@Composable
+private fun StranskaVrstica(
+    gumbi: List<Pair<String, String>>,
+    zvrst: String,
+    izbranaFokus: FocusRequester,
+    izberi: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .width(SIRINA_VRSTICE.dp)
+            .fillMaxHeight()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        for ((id, oznaka) in gumbi) {
+            SafeerGumb(
+                oznaka,
+                zvrst == id,
+                Modifier
+                    .fillMaxWidth()
+                    .then(if (zvrst == id) Modifier.focusRequester(izbranaFokus) else Modifier)
+                    .onFocusChanged { if (it.isFocused && zvrst != id) izberi(id) }
+            ) { izberi(id) }
+        }
     }
+}
+
+@Composable
+private fun Mreza(
+    k: FDroidVir.Katalog,
+    vidne: List<FDroidVir.Aplikacija>,
+    zvrst: String,
+    mreza: SafeerMreza,
+    levo: FocusRequester?,
+    modifier: Modifier,
+    vrsticaZvrsti: (@Composable () -> Unit)?,
+    odpri: (FDroidVir.Aplikacija) -> Unit
+) {
+    val vrstice = remember(vidne, mreza.stolpci) { vidne.chunked(mreza.stolpci) }
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                Text(
+                    "F-Droid",
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    stringResource(R.string.safeer_fdroid_desc, k.aplikacije.size),
+                    color = Color(0xB3FFFFFF),
+                    fontSize = 13.sp
+                )
+            }
+        }
+        if (vrsticaZvrsti != null) item { vrsticaZvrsti() }
+        items(vrstice.size, key = { "fd_$zvrst$it" }) { i ->
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                vrstice[i].forEachIndexed { j, a ->
+                    Kartica(
+                        a,
+                        mreza.sirina,
+                        if (j == 0 && levo != null) {
+                            Modifier.focusProperties { left = levo }
+                        } else {
+                            Modifier
+                        }
+                    ) { odpri(a) }
+                }
+            }
+        }
+    }
+}
+
+/** Okno aplikacije F-Droid (namestitev, posodobitev); tudi iz lupe (SafeerIskanjeScreen). */
+@Composable
+internal fun FDroidPodrobnosti(a: FDroidVir.Aplikacija, vm: FDroidViewModel, zapri: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val sporocila by SafeerIzdaje.sporocila.collectAsStateWithLifecycle()
+    val namescena = remember(a, sporocila) { SafeerIzdaje.namescena(context, a.paket) }
+    val potrebno = namescena == null || SafeerIzdaje.novejsa(a.verzija, namescena)
+    AlertDialog(
+        onDismissRequest = zapri,
+        containerColor = Color(0xFF141C1E),
+        title = { Text(a.ime, color = Meta, fontWeight = FontWeight.Bold) },
+        text = {
+            Column {
+                Text(a.opis, color = Color.White, fontSize = 14.sp)
+                Spacer(Modifier.height(8.dp))
+                val nameBesedilo = if (namescena != null) {
+                    stringResource(R.string.safeer_installed_version, namescena) + "  ·  "
+                } else {
+                    ""
+                }
+                Text(
+                    nameBesedilo +
+                        stringResource(R.string.safeer_available_version, a.verzija) +
+                        "  ·  ${a.velikost / (1024 * 1024)} MB",
+                    color = Color(0xCCFFFFFF),
+                    fontSize = 13.sp
+                )
+                sporocila[a.paket]?.let { Text(it, color = Meta, fontSize = 13.sp) }
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SafeerGumb(
+                        when {
+                            namescena == null -> stringResource(R.string.safeer_install)
+                            potrebno -> stringResource(R.string.safeer_update)
+                            else -> stringResource(R.string.safeer_latest)
+                        },
+                        potrebno
+                    ) { if (potrebno) vm.namesti(context, a) }
+                    SafeerGumb(stringResource(R.string.safeer_close), false, onClick = zapri)
+                }
+            }
+        },
+        confirmButton = {}
+    )
 }
 
 @Composable
@@ -267,47 +373,17 @@ private fun Sredina(besedilo: String) {
 }
 
 @Composable
-private fun Gumb(besedilo: String, poudarek: Boolean, onClick: () -> Unit) {
-    val interakcija = remember { MutableInteractionSource() }
-    val fokus by interakcija.collectIsFocusedAsState()
-    val oblika = RoundedCornerShape(14.dp)
-    Text(
-        besedilo,
-        modifier = Modifier
-            .clip(oblika)
-            .background(
-                if (fokus) {
-                    Meta.copy(alpha = 0.22f)
-                } else if (poudarek) {
-                    Color(0x337EDCAB)
-                } else {
-                    Color(0x28FFFFFF)
-                }
-            )
-            .border(
-                BorderStroke(if (fokus) 2.dp else 1.dp, if (fokus) Meta else Color(0x33FFFFFF)),
-                oblika
-            )
-            .clickable(interactionSource = interakcija, indication = null, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
-        color = if (fokus) Meta else Color.White,
-        fontSize = 14.sp,
-        fontWeight = if (fokus || poudarek) FontWeight.Bold else FontWeight.Medium,
-        maxLines = 1
-    )
-}
-
-@Composable
-private fun Kartica(
+internal fun Kartica(
     a: FDroidVir.Aplikacija,
     sirina: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     val interakcija = remember { MutableInteractionSource() }
     val fokus by interakcija.collectIsFocusedAsState()
     val oblika = RoundedCornerShape(16.dp)
     Column(
-        modifier = Modifier
+        modifier = modifier
             .width(sirina)
             .clip(oblika)
             .background(if (fokus) Color(0x332DD4BF) else Color(0x28FFFFFF))

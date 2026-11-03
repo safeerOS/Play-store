@@ -248,7 +248,9 @@ fun MainScreen(
                     onCategorySelected = { newCat ->
                         selectedCategory = newCat
                     },
-                    onSearchClick = { onNavigateTo(Destination.Search) },
+                    onSearchClick = {
+                        onNavigateTo(Destination.SafeerIskanje(google = !brezGoogla))
+                    },
                     onDownloadsClick = { onNavigateTo(Destination.Downloads) },
                     onMoreClick = { showMoreSheet = true }
                 )

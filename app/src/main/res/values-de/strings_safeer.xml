@@ -57,4 +57,14 @@
     <string name="safeer_fdroid_desc">Open-Source-Apps ohne Google (%1$d für dieses Gerät). Index und jedes Paket werden mit der F-Droid-Signatur geprüft.</string>
     <string name="safeer_more">Mehr</string>
     <string name="safeer_load_more">Mehr laden</string>
+    <string name="safeer_search_hint">Apps nach Namen suchen</string>
+    <string name="safeer_search_history">Suchverlauf</string>
+    <string name="safeer_search_no_results">Keine Treffer für „%1$s“</string>
+    <string name="safeer_search_loading">Suche …</string>
+    <string name="safeer_search_google">In Google Play suchen: %1$s</string>
+    <string name="safeer_details_need_google">Details aus Google Play sind nach der Anmeldung mit Ihrem eigenen Google-Konto verfügbar.</string>
+    <string name="safeer_sign_in_google">Mit Google anmelden</string>
+    <string name="safeer_open">Öffnen</string>
+    <string name="safeer_uninstall">Deinstallieren</string>
+    <string name="safeer_details_error">Details sind gerade nicht verfügbar. Bitte erneut versuchen.</string>
 </resources>

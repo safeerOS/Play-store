@@ -100,6 +100,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun SearchScreen(
+    zacetnaPoizvedba: String = "",
     viewModel: SearchViewModel = hiltViewModel(),
     onNavigateTo: (Destination) -> Unit = {}
 ) {
@@ -117,6 +118,7 @@ fun SearchScreen(
         onFetchSuggestions = onFetchSuggestionsCallback,
         onFilter = { filter -> viewModel.filterResults(filter) },
         isAnonymous = viewModel.authProvider.isAnonymous,
+        zacetnaPoizvedba = zacetnaPoizvedba,
         onNavigateTo = onNavigateTo
     )
 }
@@ -130,6 +132,7 @@ private fun ScreenContent(
     onSearch: (String) -> Unit = {},
     onFilter: (filter: SearchFilter) -> Unit = {},
     isAnonymous: Boolean = true,
+    zacetnaPoizvedba: String = "",
     onNavigateTo: (Destination) -> Unit = {}
 ) {
     val activity = LocalActivity.current as? ComponentActivity
@@ -228,6 +231,15 @@ private fun ScreenContent(
         onSearch(trimmed)
         isSearching = true
         fokusNaRezultate = true
+    }
+
+    // Iz lupe Safeer: ista poizvedba takoj v Google Play (enkrat, ne ob vsaki vrnitvi na zaslon).
+    var zacetnaIzvedena by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!zacetnaIzvedena && zacetnaPoizvedba.isNotBlank()) {
+            zacetnaIzvedena = true
+            onRequestSearch(zacetnaPoizvedba)
+        }
     }
 
     // Ko se iskalnik zlozi (Nazaj, iskanje), dobi fokus zlozeno polje in tipkovnica bi se spet

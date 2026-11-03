@@ -16,6 +16,7 @@ import com.aurora.store.data.room.update.Update
  */
 sealed class Destination {
     data class Splash(val packageName: String? = null) : Destination()
+
     /** [brezGoogla]: ni seje Google - samo viri Safeer in F-Droid (lastnik 1. 11. 2026). */
     data class Main(val initialTab: Int, val brezGoogla: Boolean = false) : Destination()
 
@@ -23,7 +24,11 @@ sealed class Destination {
     data class DevProfile(val devId: String) : Destination()
     data class AppUpdate(val update: Update) : Destination()
 
-    data object Search : Destination()
+    /** [poizvedba]: iskanje v Google Play takoj ob odprtju (iz lupe Safeer, brez ponovnega tipkanja). */
+    data class Search(val poizvedba: String = "") : Destination()
+
+    /** Lupa Safeer: iskanje po imenu v virih Safeer in F-Droid; [google] = seja Google obstaja (lastnik 3. 11. 2026). */
+    data class SafeerIskanje(val google: Boolean) : Destination()
     data object Downloads : Destination()
 
     data class StreamBrowse(val cluster: StreamCluster) : Destination()

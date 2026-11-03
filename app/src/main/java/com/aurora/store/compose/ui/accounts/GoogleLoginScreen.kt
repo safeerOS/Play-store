@@ -6,12 +6,14 @@
 package com.aurora.store.compose.ui.accounts
 
 import android.os.Build
+import android.view.View
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +38,7 @@ import com.aurora.store.data.event.AuthEvent
 import com.aurora.store.data.model.AuthState
 import com.aurora.store.util.AC2DMUtil
 import com.aurora.store.util.Preferences
+import com.aurora.store.util.RestartUtil
 import com.aurora.store.viewmodel.auth.AuthViewModel
 
 private const val EMBEDDED_SETUP_URL = "https://accounts.google.com/EmbeddedSetup"
@@ -62,6 +65,11 @@ fun GoogleLoginScreen(
     var progress by remember { mutableFloatStateOf(0f) }
     var isIndeterminate by remember { mutableStateOf(true) }
     var isLoading by remember { mutableStateOf(true) }
+    var spletni by remember { mutableStateOf<WebView?>(null) }
+    var nazajVSpletu by remember { mutableStateOf(false) }
+
+    // Nazaj na daljincu: najprej korak nazaj v prijavi Google (npr. z gesla na e-posto), sele nato zapre prijavo.
+    BackHandler(enabled = nazajVSpletu) { spletni?.goBack() }
 
     LaunchedEffect(Unit) {
         AuroraApp.events.authEvent.collect { event ->
@@ -100,7 +108,11 @@ fun GoogleLoginScreen(
     } else {
         LaunchedEffect(authState) {
             when (authState) {
-                AuthState.SignedIn, AuthState.Valid -> onNavigateTo(
+                // Prva prijava: pomocniki gplayapi so @Singleton z AuthData ob nastanku (brez seje BOGUS, ze ob
+                // zaslonu Safeer/F-Droid), zato po prijavi proces znova zazenemo kot pri preklopu racuna (RestartUtil),
+                // sicer bi trgovina Google do ponovnega zagona padala (lastnik 3. 11. 2026).
+                AuthState.SignedIn -> RestartUtil.restart(context)
+                AuthState.Valid -> onNavigateTo(
                     Destination.Main(
                         Preferences.getInteger(context, Preferences.PREFERENCE_DEFAULT_SELECTED_TAB)
                     )
@@ -127,6 +139,11 @@ fun GoogleLoginScreen(
             factory = { ctx ->
                 val cookieManager = CookieManager.getInstance()
                 WebView(ctx).apply {
+                    // TV 3. 11. 2026: fokus daljinca je ostal v Compose in ni prisel v stran prijave. WebView mora
+                    // biti fokusabilen in fokus dobi takoj ter po vsaki nalozeni strani (DPAD med polji in gumbi).
+                    isFocusable = true
+                    isFocusableInTouchMode = true
+                    spletni = this
                     cookieManager.removeAllCookies(null)
                     cookieManager.acceptThirdPartyCookies(this)
                     cookieManager.setAcceptThirdPartyCookies(this, true)
@@ -146,7 +163,17 @@ fun GoogleLoginScreen(
                     }
 
                     webViewClient = object : WebViewClient() {
+                        override fun doUpdateVisitedHistory(
+                            view: WebView,
+                            url: String?,
+                            isReload: Boolean
+                        ) {
+                            nazajVSpletu = view.canGoBack()
+                        }
+
                         override fun onPageFinished(view: WebView, url: String) {
+                            nazajVSpletu = view.canGoBack()
+                            if (!view.hasFocus()) view.requestFocus(View.FOCUS_DOWN)
                             val cookies = CookieManager.getInstance().getCookie(url) ?: return
                             val cookieMap = AC2DMUtil.parseCookieString(cookies)
                             val oauthToken = cookieMap[AUTH_TOKEN] ?: return
@@ -168,6 +195,7 @@ fun GoogleLoginScreen(
                     }
 
                     loadUrl(EMBEDDED_SETUP_URL)
+                    requestFocus(View.FOCUS_DOWN)
                 }
             }
         )

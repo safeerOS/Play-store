@@ -57,4 +57,14 @@
     <string name="safeer_fdroid_desc">Odprte aplikacije brez Googla (%1$d za to napravo). Kazalo in vsak paket preverimo s podpisom F-Droid.</string>
     <string name="safeer_more">Več</string>
     <string name="safeer_load_more">Naloži več</string>
+    <string name="safeer_search_hint">Išči aplikacije po imenu</string>
+    <string name="safeer_search_history">Zgodovina iskanja</string>
+    <string name="safeer_search_no_results">Ni zadetkov za »%1$s«</string>
+    <string name="safeer_search_loading">Iščem …</string>
+    <string name="safeer_search_google">Išči v Google Play: %1$s</string>
+    <string name="safeer_details_need_google">Podrobnosti iz Google Play so na voljo po prijavi z lastnim Google računom.</string>
+    <string name="safeer_sign_in_google">Prijava z Googlom</string>
+    <string name="safeer_open">Odpri</string>
+    <string name="safeer_uninstall">Odstrani</string>
+    <string name="safeer_details_error">Podrobnosti trenutno niso na voljo. Poskusite znova.</string>
 </resources>

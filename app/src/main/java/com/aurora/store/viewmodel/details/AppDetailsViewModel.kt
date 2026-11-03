@@ -193,6 +193,13 @@ class AppDetailsViewModel @Inject constructor(
     }
 
     fun fetchAppDetails(packageName: String) {
+        // Brez seje Google gplayapi ne klicemo (AuthData BOGUS -> NullPointerException, TV 3. 11. 2026); zaslon
+        // pokaze podatke z naprave ali poziv k prijavi (AppDetailsScreen).
+        if (!authProvider.imaGoogleSejo) {
+            _app.value = null
+            _state.value = AppState.Error(null)
+            return
+        }
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 _app.value = appDetailsHelper.getAppByPackageName(packageName).copy(

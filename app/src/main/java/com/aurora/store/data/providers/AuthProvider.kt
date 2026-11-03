@@ -83,6 +83,15 @@ class AuthProvider @Inject constructor(
     val authData: AuthData?
         get() = decodeAuthData(defaultAccountSnapshot())
 
+    /**
+     * Safeer: ali obstaja seja Google (prijava z lastnim racunom). Brez nje je [authData] nadomestek BOGUS in klic
+     * gplayapi pade (lastnik 3. 11. 2026) - ena preverba za vse klice ([com.aurora.store.data.safeer.SafeerGoogle]).
+     */
+    val imaGoogleSejo: Boolean
+        get() = com.aurora.store.data.safeer.SafeerGoogle.imaSejo(
+            defaultAccountSnapshot()?.authDataJson
+        )
+
     /** Whether the default account is anonymous. Served from the cache when warm (see [init]). */
     val isAnonymous: Boolean
         get() = defaultAccountSnapshot()?.isAnonymous ?: true

@@ -187,7 +187,8 @@ fun NavDisplay(startDestination: NavKey) {
             is Destination.StreamBrowse -> backstack.add(Screen.StreamBrowse(destination.cluster))
             is Destination.GoogleLogin -> backstack.add(Screen.GoogleLogin(destination.addAccount))
 
-            Destination.Search -> backstack.add(Screen.Search)
+            is Destination.Search -> backstack.add(Screen.Search(destination.poizvedba))
+            is Destination.SafeerIskanje -> backstack.add(Screen.SafeerIskanje(destination.google))
             Destination.Downloads -> backstack.add(Screen.Downloads)
             Destination.Accounts -> backstack.add(Screen.Accounts)
             Destination.About -> backstack.add(Screen.About)
@@ -305,7 +306,16 @@ fun NavDisplay(startDestination: NavKey) {
                             slideOutVertically(navSlideSpec) { it }
                     }
                 }
-            ) { SearchScreen(onNavigateTo = ::navigate) }
+            ) { screen ->
+                SearchScreen(zacetnaPoizvedba = screen.poizvedba, onNavigateTo = ::navigate)
+            }
+
+            entry<Screen.SafeerIskanje> { screen ->
+                com.aurora.store.compose.ui.safeer.SafeerIskanjeScreen(
+                    google = screen.google,
+                    onNavigateTo = ::navigate
+                )
+            }
 
             entry<Screen.Splash> { screen ->
                 SplashScreen(

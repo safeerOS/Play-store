@@ -30,7 +30,10 @@ class SafeerNamestitevReceiver : BroadcastReceiver() {
                     potrdi.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     try {
                         context.startActivity(potrdi)
-                        SafeerIzdaje.sporoci(paket, context.getString(R.string.safeer_confirm_install))
+                        SafeerIzdaje.sporoci(
+                            paket,
+                            context.getString(R.string.safeer_confirm_install)
+                        )
                     } catch (e: Exception) {
                         SafeerIzdaje.sporoci(
                             paket,

@@ -86,8 +86,10 @@ class TopChartViewModel @Inject constructor(
             // Disk in JSON beremo na IO niti (ne na glavni), nato pokazemo, ce je lestvica se izbrana.
             viewModelScope.launch(Dispatchers.IO) {
                 val zDiska = SafeerStoreCache.beriTopChart(type, chart)
-                if (zDiska != null && zDiska.clusterAppList.isNotEmpty() &&
-                    lestvice.putIfAbsent(k, zDiska) == null && izbrana == k
+                if (zDiska != null &&
+                    zDiska.clusterAppList.isNotEmpty() &&
+                    lestvice.putIfAbsent(k, zDiska) == null &&
+                    izbrana == k
                 ) {
                     cakanje?.cancel()
                     _state.value = ViewState.Success(zDiska)

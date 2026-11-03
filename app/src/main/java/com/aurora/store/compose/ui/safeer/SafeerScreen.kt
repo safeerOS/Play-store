@@ -149,7 +149,11 @@ fun SafeerScreen(vm: SafeerViewModel = viewModel()) {
         }
         when (val s = stanje) {
             is SafeerViewModel.Stanje.Nalagam -> item {
-                Text(stringResource(R.string.safeer_loading_releases), color = Color(0xB3FFFFFF), fontSize = 15.sp)
+                Text(
+                    stringResource(R.string.safeer_loading_releases),
+                    color = Color(0xB3FFFFFF),
+                    fontSize = 15.sp
+                )
             }
             is SafeerViewModel.Stanje.Napaka -> item {
                 SafeerKartica(

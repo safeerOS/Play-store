@@ -112,7 +112,10 @@ object SafeerIzdaje {
             val ime = a.optString("name")
             if (!ime.endsWith(".apk")) continue
             val v =
-                VZORCI.firstOrNull { ime.startsWith(it.predpona) && (it.naprava == null || it.naprava == naprava) }
+                VZORCI.firstOrNull {
+                    ime.startsWith(it.predpona) &&
+                        (it.naprava == null || it.naprava == naprava)
+                }
                     ?: continue
             val verzija = ime.removePrefix(v.predpona).removeSuffix(".apk")
             if (!VERZIJA.matches(verzija)) continue

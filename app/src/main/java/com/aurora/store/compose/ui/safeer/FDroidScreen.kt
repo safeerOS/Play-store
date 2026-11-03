@@ -500,20 +500,22 @@ private fun FDroidOkno(a: KatalogDatoteka.Aplikacija, vm: FDroidViewModel, zapri
                             zapri()
                         }
                     }
-                    SafeerGumb(
-                        stringResource(
-                            if (priljubljena) {
-                                R.string.safeer_fav_remove
-                            } else {
-                                R.string.safeer_fav_add
-                            }
-                        ),
-                        false
-                    ) { SafeerPriljubljene.preklopi(context, a.vir, a.paket) }
                     if (istiVir) {
                         SafeerGumb(stringResource(R.string.safeer_close), false, onClick = zapri)
                     }
                 }
+                // Priljubljene v svoji vrstici: trije gumbi v eni vrstici na telefonu niso sli (3. 11. 2026).
+                Spacer(Modifier.height(8.dp))
+                SafeerGumb(
+                    stringResource(
+                        if (priljubljena) {
+                            R.string.safeer_fav_remove
+                        } else {
+                            R.string.safeer_fav_add
+                        }
+                    ),
+                    false
+                ) { SafeerPriljubljene.preklopi(context, a.vir, a.paket) }
             }
         },
         confirmButton = {}

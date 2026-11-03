@@ -53,8 +53,9 @@ object SafeerZvrsti {
         )
         daj(
             Skupina.INTERNET,
-            "Internet", "Browser", "Download", "Cloud Storage & File Sync", "File Transfer", "Bookmark",
-            "VPN & Proxy", "DNS & Hosts", "Remote Access", "Network Analyzer", "Connectivity", "AI Chat"
+            "Internet", "Browser", "Download", "Cloud Storage & File Sync", "File Transfer",
+            "Bookmark", "VPN & Proxy", "DNS & Hosts", "Remote Access", "Network Analyzer",
+            "Connectivity", "AI Chat"
         )
         daj(
             Skupina.VARNOST,

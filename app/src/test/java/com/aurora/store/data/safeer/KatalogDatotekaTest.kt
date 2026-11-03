@@ -76,4 +76,15 @@ class KatalogDatotekaTest {
         assertThat(KatalogDatoteka.najdi(vrstice(), "org.xbmc.kodi")?.ime).isEqualTo("Kodi")
         assertThat(KatalogDatoteka.najdi(vrstice(), "org.xbmc")).isNull()
     }
+
+    @Test
+    fun pokvarjenaVrsticaSePreskoci() {
+        // N1: vzporedno pisanje je pustilo odrezano vrstico; prej je SerializationException sesul trgovino.
+        val vrstice = vrstice() + sequenceOf("{\"p\":\"org.videolan.vlc\",\"i\":\"VL")
+        assertThat(KatalogDatoteka.povzetki(vrstice).map { it.paket })
+            .containsExactly("org.videolan.vlc", "org.xbmc.kodi")
+        val odrezana = sequenceOf("{\"p\":\"org.videolan.vlc\",\"i")
+        assertThat(KatalogDatoteka.najdi(odrezana, "org.videolan.vlc")).isNull()
+        assertThat(KatalogDatoteka.aplikacije(vrstice) { it == "org.videolan.vlc" }).hasSize(1)
+    }
 }

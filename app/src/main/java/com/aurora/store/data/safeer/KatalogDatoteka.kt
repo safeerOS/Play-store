@@ -82,16 +82,34 @@ object KatalogDatoteka {
 
     private const val ZACETEK = "{\"p\":\""
 
+    /**
+     * Vrstica, ki je ni mogoce razcleniti (pokvarjena datoteka), se preskoci - prej je SerializationException sesul
+     * trgovino ob odprtju okna (neodvisni pregled 3. 11. 2026, N1).
+     */
+    private fun <T> varno(vrstica: String, beri: (String) -> T): T? = try {
+        beri(vrstica)
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
     /** Aplikacija [paket] iz vrstic kataloga (prva vrstica je glava). */
     fun najdi(vrstice: Sequence<String>, paket: String): Aplikacija? = vrstice
-        .firstOrNull { paket(it) == paket }?.let { preberiAplikacijo(it) }
+        .filter { paket(it) == paket }
+        .firstNotNullOfOrNull { varno(it, ::preberiAplikacijo) }
+
+    /** Aplikacije iz vrstic, ki jih je mogoce razcleniti. */
+    fun aplikacije(vrstice: Sequence<String>, sprejmi: (String) -> Boolean): List<Aplikacija> =
+        vrstice.filter { v -> paket(v)?.let(sprejmi) == true }
+            .mapNotNull { varno(it, ::preberiAplikacijo) }
+            .toList()
 
     /** Povzetki vseh aplikacij, zvrsti si delijo iste nize (manj pomnilnika). */
     fun povzetki(vrstice: Sequence<String>): List<Povzetek> {
         val nizi = HashMap<String, String>()
-        return vrstice.filter { paket(it) != null }.map { v ->
-            val p = preberiPovzetek(v)
-            p.copy(zvrsti = p.zvrsti.map { z -> nizi.getOrPut(z) { z } })
+        return vrstice.filter { paket(it) != null }.mapNotNull { v ->
+            varno(v, ::preberiPovzetek)?.let { p ->
+                p.copy(zvrsti = p.zvrsti.map { z -> nizi.getOrPut(z) { z } })
+            }
         }.toList()
     }
 }

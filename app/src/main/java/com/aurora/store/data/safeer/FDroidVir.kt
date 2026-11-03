@@ -131,10 +131,8 @@ object FDroidVir {
         val f = datoteka(context, vir)
         if (!f.isFile) return emptyList()
         return f.bufferedReader().useLines { vrstice ->
-            vrstice.filter { v -> KatalogDatoteka.paket(v)?.let { it in namescene } == true }
-                .map { KatalogDatoteka.preberiAplikacijo(it) }
+            KatalogDatoteka.aplikacije(vrstice) { it in namescene }
                 .filter { it.verzijaKoda > (namescene[it.paket] ?: Long.MAX_VALUE) }
-                .toList()
         }
     }
 
@@ -142,10 +140,33 @@ object FDroidVir {
      * Osvezi katalog z F-Droida, ce je na voljo novejsi. Vrne veljaven katalog (nov ali shranjen).
      * [napredek] dobi odstotek prenosa kazala.
      */
-    fun osvezi(context: Context, vir: Repo = FDROID, napredek: (Int) -> Unit = {}): Katalog {
+    fun osvezi(context: Context, vir: Repo = FDROID, napredek: (Int) -> Unit = {}): Katalog =
+        // N1 (neodvisni pregled 3. 11. 2026): Trgovina in Lupa imata vsaka svoj ViewModel; brez zaklepa sta
+        // hkrati pisala isti katalog. En zaklep na vir, drugi pocaka in dobi ze osvezen katalog.
+        synchronized(zaklepi.getOrPut(vir.id) { Any() }) { osveziZaklenjeno(context, vir, napredek) }
+
+    private val zaklepi = java.util.concurrent.ConcurrentHashMap<String, Any>()
+
+    private const val NASTAVITVE = "safeer_odprti_viri"
+
+    private fun osveziZaklenjeno(context: Context, vir: Repo, napredek: (Int) -> Unit): Katalog {
         val vnos = preberiVnos(context, vir)
         val zig = vnos.optLong("timestamp")
+        val shramba = context.getSharedPreferences(NASTAVITVE, Context.MODE_PRIVATE)
+        val zadnji = listOfNotNull(
+            shramba.getLong("zig_${vir.id}", -1).takeIf { it >= 0 },
+            shranjen(context, vir)?.zig
+        ).maxOrNull()
+        // N3: star (a podpisan) vnos ne sme vrniti kataloga na starejse razlicice.
+        if (!OdprtiViriPravila.sprejmiZig(zig, zadnji)) {
+            throw SecurityException("vnos ${vir.ime} je starejsi od zadnjega sprejetega")
+        }
         shranjen(context, vir)?.let { if (it.zig == zig) return it }
+        // Ostanki prekinjenega prenosa (pod zaklepom jih ne pise nihce drug).
+        context.filesDir.listFiles { f ->
+            f.name.endsWith(".tmp") &&
+                (f.name.startsWith("${vir.datoteke}-telo") || f.name.startsWith("${vir.datoteke}-nov"))
+        }?.forEach { it.delete() }
         val kazalo = vnos.getJSONObject("index")
         val pricakovana = kazalo.getString("sha256").lowercase()
         val velikost = kazalo.optLong("size")
@@ -160,6 +181,7 @@ object FDroidVir {
                 napredek
             )
         vPomnilniku[vir.id] = novi
+        shramba.edit().putLong("zig_${vir.id}", zig).apply()
         return novi
     }
 
@@ -252,14 +274,16 @@ object FDroidVir {
         val opozorila = LinkedHashMap<String, String>()
         val povzetki = ArrayList<KatalogDatoteka.Povzetek>(5000)
         // Aplikacije gredo takoj na disk (vrstica na aplikacijo), v pomnilniku ostanejo povzetki.
-        val telo = File(context.filesDir, "${vir.datoteke}-katalog.telo")
+        // Zacasne datoteke z enolicnim imenom (N1), zamenjava kataloga na koncu z renameTo.
+        val telo = File.createTempFile("${vir.datoteke}-telo", ".tmp", context.filesDir)
         val pisec = telo.bufferedWriter()
         val c = povezava(url)
         try {
             if (c.responseCode != 200) throw IOException("${vir.ime} kazalo ${c.responseCode}")
             var prebrano = 0L
             var zadnji = -1
-            val stevec = object : java.io.FilterInputStream(c.inputStream) {
+            // N4: kazalo vecje od velikosti iz podpisanega vnosa se prekine.
+            val stevec = object : java.io.FilterInputStream(OmejenTok(c.inputStream, velikost)) {
                 override fun read(b: ByteArray, off: Int, len: Int): Int {
                     val n = super.read(b, off, len)
                     if (n > 0 && velikost > 0) {
@@ -330,7 +354,7 @@ object FDroidVir {
             throw SecurityException("kazalo ${vir.ime} se ne ujema s podpisanim vnosom")
         }
         // Glava + telo v novo datoteko, nato zamenjava (staro ostane do konca zapisa).
-        val nova = File(context.filesDir, "${vir.datoteke}-katalog.nov")
+        val nova = File.createTempFile("${vir.datoteke}-nov", ".tmp", context.filesDir)
         nova.bufferedWriter().use { w ->
             w.write(
                 KatalogDatoteka.glava(
@@ -341,7 +365,10 @@ object FDroidVir {
             telo.bufferedReader().use { it.copyTo(w) }
         }
         telo.delete()
-        if (!nova.renameTo(datoteka(context, vir))) throw IOException("katalog ni zapisan")
+        if (!nova.renameTo(datoteka(context, vir))) {
+            nova.delete()
+            throw IOException("katalog ni zapisan")
+        }
         povzetki.sortByDescending { it.posodobljeno }
         Log.i(
             TAG,
@@ -531,7 +558,8 @@ object FDroidVir {
             if (c.responseCode != 200) throw IOException("Prenos ${c.responseCode}")
             var preneseno = 0L
             var zadnji = -1
-            c.inputStream.use { vhod ->
+            // N4: APK vecji od velikosti iz kazala se prekine.
+            OmejenTok(c.inputStream, a.velikost).use { vhod ->
                 cilj.outputStream().use { izhod ->
                     val buf = ByteArray(64 * 1024)
                     while (true) {

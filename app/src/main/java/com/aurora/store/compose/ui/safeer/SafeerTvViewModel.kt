@@ -1,0 +1,109 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Safeer OS
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+package com.aurora.store.compose.ui.safeer
+
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import androidx.core.content.pm.PackageInfoCompat
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.aurora.store.data.safeer.FDroidVir
+import com.aurora.store.data.safeer.KatalogDatoteka
+import com.aurora.store.data.safeer.SafeerZvrsti
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/** Podatki TV trgovine: moje aplikacije in en seznam posodobitev iz vseh virov (lastnik 3. 11. 2026). */
+class SafeerTvViewModel : ViewModel() {
+
+    data class Moja(val paket: String, val ime: String)
+
+    /** Posodobitev iz odprtega vira (okno F-Droid) ali Safeer (vrstica izdaj). */
+    data class Posodobitev(
+        val paket: String,
+        val ime: String,
+        val vir: String,
+        val namesceno: String,
+        val novo: String,
+        val odprt: KatalogDatoteka.Aplikacija? = null,
+        val safeer: SafeerViewModel.Vrstica? = null
+    )
+
+    private val _moje = MutableStateFlow<List<Moja>?>(null)
+    val moje: StateFlow<List<Moja>?> = _moje.asStateFlow()
+
+    private val _posodobitve = MutableStateFlow<List<Posodobitev>?>(null)
+    val posodobitve: StateFlow<List<Posodobitev>?> = _posodobitve.asStateFlow()
+
+    /** Uporabnikove aplikacije (brez sistemskih, razen posodobljenih) in ta trgovina ne. */
+    private fun namescene(context: Context): List<ApplicationInfo> =
+        context.packageManager.getInstalledApplications(0).filter {
+            it.packageName != context.packageName &&
+                (
+                    it.flags and ApplicationInfo.FLAG_SYSTEM == 0 ||
+                        it.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0
+                    )
+        }
+
+    fun naloziMoje(context: Context) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val pm = context.packageManager
+            _moje.value = namescene(context)
+                .map { Moja(it.packageName, pm.getApplicationLabel(it).toString()) }
+                .sortedBy { it.ime.lowercase() }
+        }
+    }
+
+    fun naloziPosodobitve(context: Context, safeer: List<SafeerViewModel.Vrstica>) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val pm = context.packageManager
+            val kode = HashMap<String, Long>()
+            val imena = HashMap<String, String>()
+            for (a in namescene(context)) {
+                try {
+                    val info = pm.getPackageInfo(a.packageName, 0)
+                    kode[a.packageName] = PackageInfoCompat.getLongVersionCode(info)
+                    imena[a.packageName] = info.versionName ?: "?"
+                } catch (_: Exception) {}
+            }
+            val izid = mutableListOf<Posodobitev>()
+            safeer.filter { it.posodobitev }.forEach {
+                izid += Posodobitev(
+                    it.paket.paket,
+                    it.paket.ime,
+                    "Safeer",
+                    it.namesceno.orEmpty(),
+                    it.paket.verzija,
+                    safeer = it
+                )
+            }
+            for (vir in FDroidVir.VIRI) {
+                for (a in FDroidVir.novejse(context, vir, kode)) {
+                    val isti = FDroidVir.istiPodpis(
+                        FDroidVir.podpisnikiNamescene(context, a.paket),
+                        a.podpisniki
+                    )
+                    if (SafeerZvrsti.jePosodobitev(kode[a.paket], a.verzijaKoda, isti) &&
+                        izid.none { it.paket == a.paket }
+                    ) {
+                        izid += Posodobitev(
+                            a.paket,
+                            a.ime,
+                            vir.ime,
+                            imena[a.paket].orEmpty(),
+                            a.verzija,
+                            odprt = a
+                        )
+                    }
+                }
+            }
+            _posodobitve.value = izid.sortedBy { it.ime.lowercase() }
+        }
+    }
+}

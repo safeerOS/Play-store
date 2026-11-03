@@ -16,7 +16,6 @@ import java.net.URL
 import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.util.jar.JarFile
-import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -66,27 +65,16 @@ object FDroidVir {
 
     fun repo(id: String): Repo = VIRI.firstOrNull { it.id == id } ?: FDROID
 
-    data class Aplikacija(
-        val paket: String,
-        val ime: String,
-        val opis: String,
-        val zvrsti: List<String>,
-        val ikona: String?,
-        val posodobljeno: Long,
-        val verzija: String,
-        val verzijaKoda: Long,
-        val datoteka: String,
-        val sha256: String,
-        val velikost: Long,
-        val podpisniki: List<String>,
-        /** Vir ([Repo.id]): prenos, ikona in posodobitev samo iz tega vira. */
-        val vir: String = FDROID.id
-    )
-
+    /**
+     * Katalog v pomnilniku: samo povzetki (lastnik 3. 11. 2026: katalog na disku, ne ~6000 aplikacij z vsemi
+     * podatki v pomnilniku). [opozorila] = imena oznak antiFeatures iz kazala.
+     */
     data class Katalog(
         val zig: Long,
         val zvrsti: Map<String, String>,
-        val aplikacije: List<Aplikacija>
+        val aplikacije: List<KatalogDatoteka.Povzetek>,
+        val opozorila: Map<String, String> = emptyMap(),
+        val vir: String = FDROID.id
     )
 
     private val vPomnilniku = java.util.concurrent.ConcurrentHashMap<String, Katalog>()
@@ -102,15 +90,51 @@ object FDroidVir {
     private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
 
     /** Shranjen katalog (brez omrezja); null, ce ga se ni. */
+    private fun datoteka(context: Context, vir: Repo) =
+        File(context.filesDir, "${vir.datoteke}-katalog.jsonl")
+
     fun shranjen(context: Context, vir: Repo = FDROID): Katalog? {
         vPomnilniku[vir.id]?.let { return it }
-        val f = File(context.filesDir, "${vir.datoteke}-katalog.json")
+        // Katalog do 4.8.5 (en JSON z vsemi podatki) ni vec v uporabi; nov se prenese enkrat.
+        File(context.filesDir, "${vir.datoteke}-katalog.json").delete()
+        val f = datoteka(context, vir)
         if (!f.isFile) return null
         return try {
-            izJson(JSONObject(f.readText()), vir).also { vPomnilniku[vir.id] = it }
+            val glava = f.bufferedReader().use { KatalogDatoteka.preberiGlavo(it.readLine()) }
+            if (glava.razlicica != KatalogDatoteka.RAZLICICA) return null
+            val povzetki = f.bufferedReader().useLines { KatalogDatoteka.povzetki(it) }
+                .sortedByDescending { it.posodobljeno }
+            Katalog(glava.zig, glava.zvrsti, povzetki, glava.opozorila, vir.id)
+                .also { vPomnilniku[vir.id] = it }
         } catch (e: Exception) {
             Log.w(TAG, "Shranjen katalog ni berljiv: ${e.javaClass.simpleName}")
             null
+        }
+    }
+
+    /** Vse o aplikaciji z diska (okno, namestitev); null, ce je v katalogu ni. */
+    fun podrobnosti(context: Context, vir: Repo, paket: String): KatalogDatoteka.Aplikacija? {
+        val f = datoteka(context, vir)
+        if (!f.isFile) return null
+        return f.bufferedReader().useLines { KatalogDatoteka.najdi(it, paket) }
+    }
+
+    /**
+     * Posodobitve iz vira za namescene aplikacije: [namescene] = paket -> versionCode. Isti podpis preveri
+     * klicatelj ([istiPodpis]); tu samo novejsa razlicica v kazalu.
+     */
+    fun novejse(
+        context: Context,
+        vir: Repo,
+        namescene: Map<String, Long>
+    ): List<KatalogDatoteka.Aplikacija> {
+        val f = datoteka(context, vir)
+        if (!f.isFile) return emptyList()
+        return f.bufferedReader().useLines { vrstice ->
+            vrstice.filter { v -> KatalogDatoteka.paket(v)?.let { it in namescene } == true }
+                .map { KatalogDatoteka.preberiAplikacijo(it) }
+                .filter { it.verzijaKoda > (namescene[it.paket] ?: Long.MAX_VALUE) }
+                .toList()
         }
     }
 
@@ -127,6 +151,7 @@ object FDroidVir {
         val velikost = kazalo.optLong("size")
         val novi =
             preberiKazalo(
+                context,
                 vir,
                 vir.url + kazalo.getString("name"),
                 pricakovana,
@@ -134,7 +159,6 @@ object FDroidVir {
                 zig,
                 napredek
             )
-        File(context.filesDir, "${vir.datoteke}-katalog.json").writeText(vJson(novi).toString())
         vPomnilniku[vir.id] = novi
         return novi
     }
@@ -174,8 +198,10 @@ object FDroidVir {
             if (r.peek() == JsonToken.STRING) prevodi[jezik] = r.nextString() else r.skipValue()
         }
         r.endObject()
-        return prevodi["sl"] ?: prevodi["en-US"] ?: prevodi["en"]
-            ?: prevodi.values.firstOrNull().orEmpty()
+        // Jezik naprave (prej vedno slovenscina), nato anglescina.
+        val jezik = java.util.Locale.getDefault().language
+        return prevodi[jezik] ?: prevodi.entries.firstOrNull { it.key.startsWith("$jezik-") }?.value
+            ?: prevodi["en-US"] ?: prevodi["en"] ?: prevodi.values.firstOrNull().orEmpty()
     }
 
     private fun seznamNizov(r: JsonReader): List<String> {
@@ -194,7 +220,24 @@ object FDroidVir {
         return izid
     }
 
+    /** Imena oznak (zvrsti ali antiFeatures) iz dela »repo« kazala. */
+    private fun imena(r: JsonReader, v: MutableMap<String, String>) {
+        r.beginObject()
+        while (r.hasNext()) {
+            val id = r.nextName()
+            var ime = id
+            r.beginObject()
+            while (r.hasNext()) {
+                if (r.nextName() == "name") ime = lokaliziran(r) else r.skipValue()
+            }
+            r.endObject()
+            v[id] = ime
+        }
+        r.endObject()
+    }
+
     private fun preberiKazalo(
+        context: Context,
         vir: Repo,
         url: String,
         pricakovana: String,
@@ -206,7 +249,11 @@ object FDroidVir {
         val sdk = Build.VERSION.SDK_INT
         val abi = Build.SUPPORTED_ABIS.toSet()
         val zvrsti = LinkedHashMap<String, String>()
-        val aplikacije = ArrayList<Aplikacija>(5000)
+        val opozorila = LinkedHashMap<String, String>()
+        val povzetki = ArrayList<KatalogDatoteka.Povzetek>(5000)
+        // Aplikacije gredo takoj na disk (vrstica na aplikacijo), v pomnilniku ostanejo povzetki.
+        val telo = File(context.filesDir, "${vir.datoteke}-katalog.telo")
+        val pisec = telo.bufferedWriter()
         val c = povezava(url)
         try {
             if (c.responseCode != 200) throw IOException("${vir.ime} kazalo ${c.responseCode}")
@@ -234,27 +281,10 @@ object FDroidVir {
                         "repo" -> {
                             r.beginObject()
                             while (r.hasNext()) {
-                                if (r.nextName() == "categories") {
-                                    r.beginObject()
-                                    while (r.hasNext()) {
-                                        val id = r.nextName()
-                                        var ime = id
-                                        r.beginObject()
-                                        while (r.hasNext()) {
-                                            if (r.nextName() ==
-                                                "name"
-                                            ) {
-                                                ime = lokaliziran(r)
-                                            } else {
-                                                r.skipValue()
-                                            }
-                                        }
-                                        r.endObject()
-                                        zvrsti[id] = ime
-                                    }
-                                    r.endObject()
-                                } else {
-                                    r.skipValue()
+                                when (r.nextName()) {
+                                    "categories" -> imena(r, zvrsti)
+                                    "antiFeatures" -> imena(r, opozorila)
+                                    else -> r.skipValue()
                                 }
                             }
                             r.endObject()
@@ -264,7 +294,18 @@ object FDroidVir {
                             while (r.hasNext()) {
                                 val paket = r.nextName()
                                 preberiPaket(r, paket, sdk, abi)?.let {
-                                    aplikacije += it.copy(vir = vir.id)
+                                    val a = it.copy(vir = vir.id)
+                                    pisec.write(KatalogDatoteka.vrstica(a))
+                                    pisec.write("\n")
+                                    povzetki += KatalogDatoteka.Povzetek(
+                                        a.paket,
+                                        a.ime,
+                                        a.zvrsti,
+                                        a.ikona,
+                                        a.posodobljeno,
+                                        a.dodano,
+                                        a.vir
+                                    )
                                 }
                             }
                             r.endObject()
@@ -279,19 +320,34 @@ object FDroidVir {
             }
         } finally {
             c.disconnect()
+            pisec.close()
         }
         val vsota = hex(md.digest())
         if (vsota !=
             pricakovana
         ) {
+            telo.delete()
             throw SecurityException("kazalo ${vir.ime} se ne ujema s podpisanim vnosom")
         }
-        aplikacije.sortByDescending { it.posodobljeno }
+        // Glava + telo v novo datoteko, nato zamenjava (staro ostane do konca zapisa).
+        val nova = File(context.filesDir, "${vir.datoteke}-katalog.nov")
+        nova.bufferedWriter().use { w ->
+            w.write(
+                KatalogDatoteka.glava(
+                    KatalogDatoteka.Glava(zig = zig, zvrsti = zvrsti, opozorila = opozorila)
+                )
+            )
+            w.write("\n")
+            telo.bufferedReader().use { it.copyTo(w) }
+        }
+        telo.delete()
+        if (!nova.renameTo(datoteka(context, vir))) throw IOException("katalog ni zapisan")
+        povzetki.sortByDescending { it.posodobljeno }
         Log.i(
             TAG,
-            "Katalog ${vir.ime}: ${aplikacije.size} aplikacij za to napravo, ${zvrsti.size} zvrsti"
+            "Katalog ${vir.ime}: ${povzetki.size} aplikacij za to napravo, ${zvrsti.size} zvrsti"
         )
-        return Katalog(zig, zvrsti, aplikacije)
+        return Katalog(zig, zvrsti, povzetki, opozorila, vir.id)
     }
 
     private class Razlicica(
@@ -300,7 +356,8 @@ object FDroidVir {
         val datoteka: String,
         val sha256: String,
         val velikost: Long,
-        val podpisniki: List<String>
+        val podpisniki: List<String>,
+        val opozorila: List<String>
     )
 
     private fun preberiPaket(
@@ -308,12 +365,13 @@ object FDroidVir {
         paket: String,
         sdk: Int,
         abi: Set<String>
-    ): Aplikacija? {
+    ): KatalogDatoteka.Aplikacija? {
         var ime = paket
         var opis = ""
         var zvrsti = emptyList<String>()
         var ikona: String? = null
         var posodobljeno = 0L
+        var dodano = 0L
         var najboljsa: Razlicica? = null
         r.beginObject()
         while (r.hasNext()) {
@@ -326,6 +384,7 @@ object FDroidVir {
                             "summary" -> opis = lokaliziran(r)
                             "categories" -> zvrsti = seznamNizov(r)
                             "lastUpdated" -> posodobljeno = r.nextLong()
+                            "added" -> dodano = r.nextLong()
                             "icon" -> {
                                 val poti = HashMap<String, String>()
                                 r.beginObject()
@@ -365,9 +424,9 @@ object FDroidVir {
         }
         r.endObject()
         val v = najboljsa ?: return null
-        return Aplikacija(
-            paket, ime, opis, zvrsti, ikona, posodobljeno,
-            v.verzija, v.koda, v.datoteka, v.sha256, v.velikost, v.podpisniki
+        return KatalogDatoteka.Aplikacija(
+            paket, ime, opis, zvrsti, ikona, posodobljeno, dodano,
+            v.verzija, v.koda, v.datoteka, v.sha256, v.velikost, v.podpisniki, v.opozorila
         )
     }
 
@@ -381,6 +440,7 @@ object FDroidVir {
         var minSdk = 1
         var podpisniki = emptyList<String>()
         var nativna = emptyList<String>()
+        val opozorila = mutableListOf<String>()
         r.beginObject()
         while (r.hasNext()) {
             when (r.nextName()) {
@@ -393,6 +453,15 @@ object FDroidVir {
                             "size" -> velikost = r.nextLong()
                             else -> r.skipValue()
                         }
+                    }
+                    r.endObject()
+                }
+                "antiFeatures" -> {
+                    // Oznake (oglasi, sledenje, neprosti deli) za to razlicico (zunanji pregled 3. 11. 2026).
+                    r.beginObject()
+                    while (r.hasNext()) {
+                        opozorila += r.nextName()
+                        r.skipValue()
                     }
                     r.endObject()
                 }
@@ -441,13 +510,17 @@ object FDroidVir {
         if (datoteka.isEmpty() || sha.isEmpty() || podpisniki.isEmpty()) return null
         if (minSdk > sdk) return null
         if (nativna.isNotEmpty() && nativna.none { it in abi }) return null
-        return Razlicica(verzija, koda, datoteka, sha, velikost, podpisniki)
+        return Razlicica(verzija, koda, datoteka, sha, velikost, podpisniki, opozorila)
     }
 
-    fun ikonaUrl(a: Aplikacija): String? = a.ikona?.let { repo(a.vir).url + it }
+    fun ikonaUrl(vir: String, ikona: String?): String? = ikona?.let { repo(vir).url + it }
 
     /** Prenese paket, preveri SHA-256 iz kazala, ime paketa in podpisnika iz kazala. */
-    fun prenesiInPreveri(context: Context, a: Aplikacija, napredek: (Int) -> Unit): File {
+    fun prenesiInPreveri(
+        context: Context,
+        a: KatalogDatoteka.Aplikacija,
+        napredek: (Int) -> Unit
+    ): File {
         val mapa = File(context.cacheDir, "${repo(a.vir).datoteke}-apk").apply { mkdirs() }
         // Brisemo samo stare datoteke tega paketa; prenos drugega paketa lahko tece hkrati.
         mapa.listFiles { f -> f.name.startsWith("${a.paket}-") }?.forEach { it.delete() }
@@ -494,7 +567,7 @@ object FDroidVir {
     }
 
     @Suppress("DEPRECATION")
-    private fun preveriPodpis(context: Context, f: File, a: Aplikacija) {
+    private fun preveriPodpis(context: Context, f: File, a: KatalogDatoteka.Aplikacija) {
         val zastavice = PackageManager.GET_SIGNATURES or
             (if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else 0)
         val info: PackageInfo = context.packageManager.getPackageArchiveInfo(f.path, zastavice)
@@ -534,40 +607,4 @@ object FDroidVir {
      */
     fun istiPodpis(namescena: Set<String>, izKazala: List<String>): Boolean = namescena.isEmpty() ||
         namescena.any { it.lowercase() in izKazala.map { k -> k.lowercase() } }
-
-    private fun vJson(k: Katalog): JSONObject {
-        val apl = JSONArray()
-        for (a in k.aplikacije) {
-            apl.put(
-                JSONObject()
-                    .put("p", a.paket).put("i", a.ime).put("o", a.opis)
-                    .put("z", JSONArray(a.zvrsti)).put("k", a.ikona ?: "")
-                    .put("t", a.posodobljeno).put("v", a.verzija).put("c", a.verzijaKoda)
-                    .put("d", a.datoteka).put("s", a.sha256).put("b", a.velikost)
-                    .put("g", JSONArray(a.podpisniki))
-            )
-        }
-        val zv = JSONObject()
-        k.zvrsti.forEach { (id, ime) -> zv.put(id, ime) }
-        return JSONObject().put("zig", k.zig).put("zvrsti", zv).put("aplikacije", apl)
-    }
-
-    private fun niz(a: JSONArray): List<String> = (0 until a.length()).map { a.getString(it) }
-
-    private fun izJson(o: JSONObject, vir: Repo): Katalog {
-        val zv = LinkedHashMap<String, String>()
-        val zo = o.getJSONObject("zvrsti")
-        zo.keys().forEach { zv[it] = zo.getString(it) }
-        val arr = o.getJSONArray("aplikacije")
-        val apl = (0 until arr.length()).map { i ->
-            val a = arr.getJSONObject(i)
-            Aplikacija(
-                a.getString("p"), a.getString("i"), a.optString("o"), niz(a.getJSONArray("z")),
-                a.optString("k").ifEmpty { null }, a.optLong("t"), a.optString("v"), a.optLong("c"),
-                a.getString("d"), a.getString("s"), a.optLong("b"), niz(a.getJSONArray("g")),
-                vir.id
-            )
-        }
-        return Katalog(o.getLong("zig"), zv, apl)
-    }
 }

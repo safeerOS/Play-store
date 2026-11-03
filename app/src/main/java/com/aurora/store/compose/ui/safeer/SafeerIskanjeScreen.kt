@@ -52,6 +52,7 @@ import com.aurora.store.compose.composable.SafeerMeta
 import com.aurora.store.compose.composable.safeerMreza
 import com.aurora.store.compose.navigation.Destination
 import com.aurora.store.data.safeer.FDroidVir
+import com.aurora.store.data.safeer.KatalogDatoteka
 import com.aurora.store.data.safeer.SafeerIzdaje
 import com.aurora.store.data.safeer.SafeerLupa
 import kotlinx.coroutines.Dispatchers
@@ -96,10 +97,11 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
         vmI.nalozi(context, vir = FDroidVir.IZZY)
     }
     LaunchedEffect(namescenih) { vmS.nalozi(context) }
+    // Google Play je vir v istem vmesniku (lastnik 3. 11. 2026, 19:25): s sejo zadetki Google v isti lupi.
 
     var q by rememberSaveable { mutableStateOf("") }
     var zgodovina by remember { mutableStateOf(zgodovina(context)) }
-    var izbrana by remember { mutableStateOf<FDroidVir.Aplikacija?>(null) }
+    var izbrana by remember { mutableStateOf<KatalogDatoteka.Povzetek?>(null) }
     val polje = remember { FocusRequester() }
     val tipkovnica = LocalSoftwareKeyboardController.current
     val fokus = LocalFocusManager.current
@@ -114,8 +116,8 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
     val katalogI = (stanjeI as? FDroidViewModel.Stanje.Pripravljen)?.katalog
     // TV 3. 11. 2026: iskanje po ~4600 imenih na glavni niti ob vsaki crki je zadrzalo tipkovnico (»vlc« se je
     // v polju pokazal sele po nekaj sekundah). Zadetki se zato racunajo v ozadju, z kratkim zamikom med tipkanjem.
-    var zadetkiF by remember { mutableStateOf(emptyList<FDroidVir.Aplikacija>()) }
-    var zadetkiI by remember { mutableStateOf(emptyList<FDroidVir.Aplikacija>()) }
+    var zadetkiF by remember { mutableStateOf(emptyList<KatalogDatoteka.Povzetek>()) }
+    var zadetkiI by remember { mutableStateOf(emptyList<KatalogDatoteka.Povzetek>()) }
     LaunchedEffect(katalog, katalogI, q) {
         if (q.isBlank()) {
             zadetkiF = emptyList()
@@ -145,16 +147,19 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
     val vrsticeI = remember(zadetkiI, mreza.stolpci) { zadetkiI.chunked(mreza.stolpci) }
     val iscem =
         stanjeF is FDroidViewModel.Stanje.Nalagam || stanjeI is FDroidViewModel.Stanje.Nalagam
+    val zadetkiG = if (google) googleZadetki(q) else emptyList()
+    val vrsticeG = remember(zadetkiG, mreza.stolpci) { zadetkiG.chunked(mreza.stolpci) }
 
     // Prvi zadetek dobi fokus z DOL ali OK/Isci (TV 3. 11. 2026: DOL s polja je po prostorski blizini pristal na
-    // drugi kartici). Kateri element je prvi: zgodovina, Google Play, Safeer, F-Droid, IzzyOnDroid.
+    // drugi kartici). Vrstni red virov: Safeer, F-Droid, IzzyOnDroid, Google Play (odprti viri pred Googlom).
     val prvi = remember { FocusRequester() }
     val prviJe = when {
         q.isBlank() -> if (zgodovina.isNotEmpty()) "z" else ""
-        google -> "g"
         zadetkiS.isNotEmpty() -> "s"
         zadetkiF.isNotEmpty() -> "f"
         zadetkiI.isNotEmpty() -> "i"
+        zadetkiG.isNotEmpty() -> "g"
+        google -> "gv"
         else -> ""
     }
     fun prviModifier(skupina: String, indeks: Int): Modifier =
@@ -227,18 +232,6 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
                 }
             }
         } else {
-            if (google) {
-                item {
-                    SafeerGumb(
-                        stringResource(R.string.safeer_search_google, q.trim()),
-                        true,
-                        prviModifier("g", 0).fillMaxWidth().padding(horizontal = 16.dp)
-                    ) {
-                        zgodovina = shrani(context, q)
-                        onNavigateTo(Destination.Search(q.trim()))
-                    }
-                }
-            }
             if (zadetkiS.isNotEmpty()) {
                 item { Naslov(stringResource(R.string.safeer_apps_title)) }
                 itemsIndexed(zadetkiS, key = { _, v -> "s_" + v.paket.paket }) { n, v ->
@@ -303,7 +296,39 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
                     }
                 }
             }
-            if (zadetkiF.isEmpty() && zadetkiI.isEmpty() && zadetkiS.isEmpty()) {
+            if (zadetkiG.isNotEmpty()) {
+                item { Naslov(stringResource(R.string.safeer_source_google)) }
+                items(vrsticeG.size, key = { "g_$it" }) { i ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        vrsticeG[i].forEachIndexed { j, a ->
+                            GoogleKartica(a, mreza.sirina, prviModifier("g", i + j)) {
+                                zgodovina = shrani(context, q)
+                                onNavigateTo(Destination.AppDetails(a.paket))
+                            }
+                        }
+                    }
+                }
+            }
+            if (google) {
+                item {
+                    SafeerGumb(
+                        stringResource(R.string.safeer_search_google, q.trim()),
+                        false,
+                        prviModifier("gv", 0).fillMaxWidth().padding(horizontal = 16.dp)
+                    ) {
+                        zgodovina = shrani(context, q)
+                        onNavigateTo(Destination.Search(q.trim()))
+                    }
+                }
+            }
+            if (zadetkiF.isEmpty() &&
+                zadetkiI.isEmpty() &&
+                zadetkiS.isEmpty() &&
+                zadetkiG.isEmpty()
+            ) {
                 item {
                     Naslov(
                         if (iscem) {

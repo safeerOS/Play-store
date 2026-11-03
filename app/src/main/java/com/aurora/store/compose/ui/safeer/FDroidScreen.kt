@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -64,13 +65,17 @@ import com.aurora.store.compose.composable.SafeerMreza
 import com.aurora.store.compose.composable.rememberSafeerMreza
 import com.aurora.store.compose.composable.safeerMreza
 import com.aurora.store.data.safeer.FDroidVir
+import com.aurora.store.data.safeer.KatalogDatoteka
 import com.aurora.store.data.safeer.SafeerIzdaje
+import com.aurora.store.data.safeer.SafeerPriljubljene
+import com.aurora.store.data.safeer.SafeerZvrsti
 import com.aurora.store.util.PackageUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val Meta = Color(0xFF7EDCAB)
 
@@ -143,7 +148,7 @@ class FDroidViewModel : ViewModel() {
         }
     }
 
-    fun namesti(context: Context, a: FDroidVir.Aplikacija) {
+    fun namesti(context: Context, a: KatalogDatoteka.Aplikacija) {
         synchronized(vTeku) { if (!vTeku.add(a.paket)) return }
         viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -186,7 +191,7 @@ fun FDroidScreen(
     val context = LocalContext.current.applicationContext
     val stanje by vm.stanje.collectAsStateWithLifecycle()
     var zvrst by rememberSaveable { mutableStateOf(VSE) }
-    var izbrana by remember { mutableStateOf<FDroidVir.Aplikacija?>(null) }
+    var izbrana by remember { mutableStateOf<KatalogDatoteka.Povzetek?>(null) }
     // Lastnik 3. 11. 2026: na TV je bila vodoravna vrsta zvrsti predolga za daljinec (v nedogled levo/desno). Na TV so
     // zvrsti v stranski vrstici: GOR/DOL po zvrsteh (fokus izbere zvrst), DESNO v mrezo, LEVO nazaj na izbrano zvrst.
     // Telefon in tablica (dotik) ostaneta pri vodoravni vrsti.
@@ -306,13 +311,13 @@ private fun StranskaVrstica(
 private fun Mreza(
     vir: FDroidVir.Repo,
     k: FDroidVir.Katalog,
-    vidne: List<FDroidVir.Aplikacija>,
+    vidne: List<KatalogDatoteka.Povzetek>,
     zvrst: String,
     mreza: SafeerMreza,
     levo: FocusRequester?,
     modifier: Modifier,
     vrsticaZvrsti: (@Composable () -> Unit)?,
-    odpri: (FDroidVir.Aplikacija) -> Unit
+    odpri: (KatalogDatoteka.Povzetek) -> Unit
 ) {
     val vrstice = remember(vidne, mreza.stolpci) { vidne.chunked(mreza.stolpci) }
     LazyColumn(
@@ -357,18 +362,72 @@ private fun Mreza(
     }
 }
 
-/** Okno aplikacije F-Droid (namestitev, posodobitev); tudi iz lupe (SafeerIskanjeScreen). */
+/** Oznaka antiFeatures iz kazala v jeziku trgovine; neznana ostane, kot jo pove kazalo. */
 @Composable
-internal fun FDroidPodrobnosti(a: FDroidVir.Aplikacija, vm: FDroidViewModel, zapri: () -> Unit) {
+private fun opozorilo(id: String): String = when (id) {
+    "Ads" -> stringResource(R.string.safeer_af_ads)
+    "Tracking" -> stringResource(R.string.safeer_af_tracking)
+    "NonFreeNet" -> stringResource(R.string.safeer_af_nonfreenet)
+    "NonFreeAdd" -> stringResource(R.string.safeer_af_nonfreeadd)
+    "NonFreeDep" -> stringResource(R.string.safeer_af_nonfreedep)
+    "NonFreeAssets" -> stringResource(R.string.safeer_af_nonfreeassets)
+    "NonFreeComp" -> stringResource(R.string.safeer_af_nonfreecomp)
+    "UpstreamNonFree" -> stringResource(R.string.safeer_af_upstreamnonfree)
+    "KnownVuln" -> stringResource(R.string.safeer_af_knownvuln)
+    "NSFW" -> stringResource(R.string.safeer_af_nsfw)
+    "TetheredNet" -> stringResource(R.string.safeer_af_tetherednet)
+    "NoSourceSince" -> stringResource(R.string.safeer_af_nosourcesince)
+    "SourceArchived" -> stringResource(R.string.safeer_af_sourcearchived)
+    "DisabledAlgorithm" -> stringResource(R.string.safeer_af_disabledalgorithm)
+    "ApplicationDebuggable" -> stringResource(R.string.safeer_af_debuggable)
+    else -> id
+}
+
+/**
+ * Okno aplikacije odprtega vira (namestitev, posodobitev, priljubljene); iz mreze, lupe in Domov. Podrobnosti se
+ * preberejo z diska ([FDroidVir.podrobnosti]), v pomnilniku je samo povzetek.
+ */
+@Composable
+internal fun FDroidPodrobnosti(
+    p: KatalogDatoteka.Povzetek,
+    vm: FDroidViewModel,
+    zapri: () -> Unit
+) {
+    val context = LocalContext.current.applicationContext
+    val vir = FDroidVir.repo(p.vir)
+    val a by produceState<KatalogDatoteka.Aplikacija?>(null, p) {
+        value = withContext(Dispatchers.IO) { FDroidVir.podrobnosti(context, vir, p.paket) }
+    }
+    val aplikacija = a
+    if (aplikacija == null) {
+        AlertDialog(
+            onDismissRequest = zapri,
+            containerColor = Color(0xFF141C1E),
+            title = { Text(p.ime, color = Meta, fontSize = 22.sp, fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.safeer_loading_details), color = Color.White) },
+            confirmButton = {}
+        )
+        return
+    }
+    FDroidOkno(aplikacija, vm, zapri)
+}
+
+@Composable
+private fun FDroidOkno(a: KatalogDatoteka.Aplikacija, vm: FDroidViewModel, zapri: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val sporocila by SafeerIzdaje.sporocila.collectAsStateWithLifecycle()
+    val priljubljene by SafeerPriljubljene.seznam.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { SafeerPriljubljene.nalozi(context) }
     val namescena = remember(a, sporocila) { SafeerIzdaje.namescena(context, a.paket) }
+    val namescenaKoda = remember(a, sporocila) { SafeerIzdaje.namescenaKoda(context, a.paket) }
     val vir = FDroidVir.repo(a.vir)
     // Posodobitev samo iz istega vira: namescena z drugim podpisom (drug vir) se ne ponudi (lastnik 3. 11. 2026).
     val istiVir = remember(a, sporocila) {
         FDroidVir.istiPodpis(FDroidVir.podpisnikiNamescene(context, a.paket), a.podpisniki)
     }
-    val potrebno = istiVir && (namescena == null || SafeerIzdaje.novejsa(a.verzija, namescena))
+    val potrebno = istiVir &&
+        (namescena == null || SafeerZvrsti.jePosodobitev(namescenaKoda, a.verzijaKoda, true))
+    val priljubljena = SafeerZvrsti.kljuc(a.vir, a.paket) in priljubljene
     val prviGumb = remember { FocusRequester() }
     // Zunanji pregled 3. 11. 2026: okno je imelo prazen confirmButton in fokus ni bil na gumbu.
     LaunchedEffect(Unit) {
@@ -406,6 +465,15 @@ internal fun FDroidPodrobnosti(a: FDroidVir.Aplikacija, vm: FDroidViewModel, zap
                         fontSize = 12.sp
                     )
                 }
+                // Oznake iz kazala: oglasi, sledenje, neprosti deli (zunanji pregled 3. 11. 2026).
+                if (a.opozorila.isNotEmpty()) {
+                    val imena = a.opozorila.map { opozorilo(it) }.joinToString(", ")
+                    Text(
+                        stringResource(R.string.safeer_antifeatures, imena),
+                        color = Color(0xFFFFC870),
+                        fontSize = 14.sp
+                    )
+                }
                 if (!istiVir) {
                     Text(
                         stringResource(R.string.safeer_other_source),
@@ -432,6 +500,16 @@ internal fun FDroidPodrobnosti(a: FDroidVir.Aplikacija, vm: FDroidViewModel, zap
                             zapri()
                         }
                     }
+                    SafeerGumb(
+                        stringResource(
+                            if (priljubljena) {
+                                R.string.safeer_fav_remove
+                            } else {
+                                R.string.safeer_fav_add
+                            }
+                        ),
+                        false
+                    ) { SafeerPriljubljene.preklopi(context, a.vir, a.paket) }
                     if (istiVir) {
                         SafeerGumb(stringResource(R.string.safeer_close), false, onClick = zapri)
                     }
@@ -451,7 +529,7 @@ private fun Sredina(besedilo: String) {
 
 @Composable
 internal fun Kartica(
-    a: FDroidVir.Aplikacija,
+    a: KatalogDatoteka.Povzetek,
     sirina: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
@@ -481,7 +559,7 @@ internal fun Kartica(
             contentAlignment = Alignment.Center
         ) {
             AsyncImage(
-                model = FDroidVir.ikonaUrl(a),
+                model = FDroidVir.ikonaUrl(a.vir, a.ikona),
                 contentDescription = a.ime,
                 modifier = Modifier.size(sirina - 24.dp),
                 contentScale = ContentScale.Fit

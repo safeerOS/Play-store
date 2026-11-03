@@ -152,6 +152,15 @@ object SafeerIzdaje {
         null
     }
 
+    /** versionCode namescene aplikacije ali null (posodobitve iz odprtih virov primerjajo kodo). */
+    fun namescenaKoda(context: Context, paket: String): Long? = try {
+        androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(
+            context.packageManager.getPackageInfo(paket, 0)
+        )
+    } catch (_: PackageManager.NameNotFoundException) {
+        null
+    }
+
     fun nalozi(context: Context, naprava: Naprava, sveze: Boolean): List<Paket> {
         val f = File(context.cacheDir, "safeer-izdaje.json")
         val json = if (!sveze &&

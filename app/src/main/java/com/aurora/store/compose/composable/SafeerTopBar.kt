@@ -84,13 +84,14 @@ fun SafeerStoreTopBar(
     } else {
         stringResource(R.string.safeer_type_updates)
     }
+    // Odprti viri pred Googlom (zunanji pregled 3. 11. 2026).
     val typeOptions = listOf(
-        1 to oznakaIgre,
-        0 to oznakaAplikacije,
-        2 to oznakaPosodobitve,
         3 to "🛡️ Safeer",
         4 to "🤖 F-Droid",
-        5 to "📦 IzzyOnDroid"
+        5 to "📦 IzzyOnDroid",
+        1 to oznakaIgre,
+        0 to oznakaAplikacije,
+        2 to oznakaPosodobitve
     ).filter { !brezGoogla || it.first >= 3 }
 
     val oznakaPriporoceno = stringResource(R.string.safeer_chart_recommended)

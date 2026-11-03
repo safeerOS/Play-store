@@ -121,4 +121,8 @@
     <string name="safeer_updates_google">Posodobitve iz Google Play: %1$d</string>
     <string name="safeer_updates_row">%1$s · nameščeno %2$s → %3$s</string>
     <string name="safeer_sign_in_optional">Izbirno, z lastnim računom</string>
+    <string name="safeer_allow_storage">Dovoli dostop do shrambe</string>
+    <string name="safeer_installing">Nameščam …</string>
+    <string name="safeer_paid_app">Plačljiva aplikacija (%1$s). Nakupi v Safeer Play Store niso na voljo, zato je tu ni mogoče namestiti.</string>
+    <string name="safeer_needs_storage">Aplikacija potrebuje dodatne datoteke (OBB): najprej dovoli dostop do shrambe.</string>
 </resources>

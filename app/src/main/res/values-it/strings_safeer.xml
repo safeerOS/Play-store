@@ -121,4 +121,8 @@
     <string name="safeer_updates_google">Aggiornamenti da Google Play: %1$d</string>
     <string name="safeer_updates_row">%1$s · installata %2$s → %3$s</string>
     <string name="safeer_sign_in_optional">Facoltativo, con il tuo account</string>
+    <string name="safeer_allow_storage">Consenti l\'accesso alla memoria</string>
+    <string name="safeer_installing">Installazione…</string>
+    <string name="safeer_paid_app">App a pagamento (%1$s). Gli acquisti non sono disponibili in Safeer Play Store, quindi non può essere installata qui.</string>
+    <string name="safeer_needs_storage">Questa app richiede file aggiuntivi (OBB): consenti prima l\'accesso alla memoria.</string>
 </resources>

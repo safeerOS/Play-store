@@ -40,11 +40,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.paging.compose.collectAsLazyPagingItems
 import coil3.compose.AsyncImage
 import com.aurora.store.compose.composable.SafeerMeta
+import com.aurora.store.data.room.favourite.FavouriteDao
 import com.aurora.store.viewmodel.search.SearchViewModel
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 
 /** Zadetek Google Play v lupi Safeer (kartica kot pri odprtih virih). */
 data class GoogleZadetek(val paket: String, val ime: String, val ikona: String?)
@@ -133,4 +140,11 @@ internal fun GoogleKartica(
             lineHeight = 15.sp
         )
     }
+}
+
+/** Priljubljene Google Play (Aurorin seznam priljubljenih, isti kot gumb v oknu aplikacije) za Domov. */
+@HiltViewModel
+class SafeerGoogleViewModel @Inject constructor(favouriteDao: FavouriteDao) : ViewModel() {
+    val priljubljene = favouriteDao.favourites()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 }

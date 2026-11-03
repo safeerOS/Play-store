@@ -1,0 +1,168 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Safeer OS
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+package com.aurora.store.compose.ui.safeer
+
+import android.content.ActivityNotFoundException
+import android.widget.Toast
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aurora.extensions.requiresObbDir
+import com.aurora.store.R
+import com.aurora.store.compose.navigation.Destination
+import com.aurora.store.data.installer.AppInstaller
+import com.aurora.store.data.model.AppState
+import com.aurora.store.data.model.PermissionType
+import com.aurora.store.data.providers.PermissionProvider.Companion.isGranted
+import com.aurora.store.data.safeer.SafeerGoogle
+import com.aurora.store.data.safeer.SafeerGoogle.Dejanje
+import com.aurora.store.data.safeer.SafeerTelefon
+import com.aurora.store.util.PackageUtil
+import com.aurora.store.viewmodel.details.AppDetailsViewModel
+
+private fun stanje(s: AppState, nalozeno: Boolean): SafeerGoogle.Stanje = when (s) {
+    is AppState.Error -> SafeerGoogle.Stanje.NAPAKA
+    is AppState.Loading -> SafeerGoogle.Stanje.NALAGAM
+    is AppState.Installed -> SafeerGoogle.Stanje.NAMESCENA
+    is AppState.Updatable -> SafeerGoogle.Stanje.POSODOBITEV
+    is AppState.Unavailable, is AppState.Archived -> SafeerGoogle.Stanje.NI
+    is AppState.Downloading, is AppState.Queued, is AppState.Purchasing ->
+        SafeerGoogle.Stanje.PRENOS
+    is AppState.Verifying, is AppState.Installing -> SafeerGoogle.Stanje.NAMESCAM
+}.let { if (!nalozeno && it != SafeerGoogle.Stanje.NAPAKA) SafeerGoogle.Stanje.NALAGAM else it }
+
+/**
+ * Okno aplikacije Google Play v slogu Safeer (lastnik 3. 11. 2026, 19:25 in 20:30): isto okno kot F-Droid in
+ * IzzyOnDroid. Zaledje je Aurorin AppDetailsViewModel (podrobnosti, prenos, namestitev, napake), zaslon je nas.
+ * Placljive aplikacije so oznacene in jih ne ponudimo; za OBB najprej dostop do shrambe; napaka namestitve je v oknu.
+ */
+@Composable
+fun SafeerGoogleOkno(
+    packageName: String,
+    onNavigateTo: (Destination) -> Unit,
+    viewModel: AppDetailsViewModel
+) {
+    val context = LocalContext.current
+    val nazaj = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val app by viewModel.app.collectAsStateWithLifecycle()
+    val st by viewModel.state.collectAsStateWithLifecycle()
+    val napaka by viewModel.installError.collectAsStateWithLifecycle()
+    val priljubljena by viewModel.favourite.collectAsStateWithLifecycle()
+    LaunchedEffect(packageName) { viewModel.fetchAppDetails(packageName) }
+
+    val a = app
+    val s = stanje(st, a != null)
+    val shramba = a != null &&
+        a.fileList.requiresObbDir() &&
+        !isGranted(context, PermissionType.STORAGE_MANAGER)
+    val odpre = PackageUtil.getLaunchIntent(context, packageName) != null
+    val dejanja = SafeerGoogle.dejanja(s, a?.isFree != false, shramba, odpre)
+    val zapri: () -> Unit = { nazaj?.onBackPressed() }
+
+    val besedila = mapOf(
+        Dejanje.NAMESTI to stringResource(R.string.safeer_install),
+        Dejanje.POSODOBI to stringResource(R.string.safeer_update),
+        Dejanje.ODPRI to stringResource(R.string.safeer_open),
+        Dejanje.ODSTRANI to stringResource(R.string.safeer_uninstall),
+        Dejanje.PREKLICI to stringResource(R.string.action_cancel),
+        Dejanje.DOVOLI_SHRAMBO to stringResource(R.string.safeer_allow_storage),
+        Dejanje.PONOVI to stringResource(R.string.safeer_retry)
+    )
+    val gumbi = dejanja.map { d ->
+        GumbOkna(besedila.getValue(d), d == Dejanje.NAMESTI || d == Dejanje.POSODOBI) {
+            when (d) {
+                Dejanje.NAMESTI, Dejanje.POSODOBI -> a?.let { viewModel.enqueueDownload(it) }
+                Dejanje.ODPRI -> try {
+                    context.startActivity(PackageUtil.getLaunchIntent(context, packageName))
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(context, R.string.unable_to_open, Toast.LENGTH_SHORT).show()
+                }
+                Dejanje.ODSTRANI -> AppInstaller.uninstall(context, packageName)
+                Dejanje.PREKLICI -> a?.let { viewModel.cancelDownload(it) }
+                Dejanje.DOVOLI_SHRAMBO -> onNavigateTo(
+                    Destination.PermissionRationale(setOf(PermissionType.STORAGE_MANAGER))
+                )
+                Dejanje.PONOVI -> viewModel.fetchAppDetails(packageName)
+            }
+        }
+    }.toMutableList()
+    // TV: aplikacija, ki je Google ne ponudi za TV, se lahko namesti s profilom tablice (kot v 4.8.5).
+    val err = napaka
+    if (a != null &&
+        err != null &&
+        SafeerTelefon.jeTelevizor(context) &&
+        SafeerTelefon.niPodprto(err.error)
+    ) {
+        gumbi.add(
+            0,
+            GumbOkna(stringResource(R.string.safeer_download_tablet), true) {
+                SafeerTelefon.dovoli(context, a.packageName)
+                viewModel.dismissInstallError()
+                viewModel.enqueueDownload(a)
+            }
+        )
+    }
+
+    val stanjeBesedilo = when (val x = st) {
+        is AppState.Downloading -> stringResource(R.string.safeer_downloading, x.progress.toInt())
+        is AppState.Queued, is AppState.Purchasing -> stringResource(R.string.safeer_downloading, 0)
+        is AppState.Verifying, is AppState.Installing -> stringResource(R.string.safeer_installing)
+        else -> null
+    }
+    val opomba = when {
+        s == SafeerGoogle.Stanje.NAPAKA -> stringResource(R.string.safeer_details_error)
+        err != null -> if (SafeerTelefon.niPodprto(err.error)) {
+            stringResource(R.string.safeer_not_offered_tv) + " " +
+                stringResource(R.string.safeer_tablet_hint)
+        } else {
+            stringResource(R.string.safeer_install_failed) + (err.error?.let { ": $it" } ?: "")
+        }
+        a != null && !a.isFree -> stringResource(R.string.safeer_paid_app, a.price)
+        shramba -> stringResource(R.string.safeer_needs_storage)
+        else -> null
+    }
+
+    Box(Modifier.fillMaxSize().background(Color(0xFF0D1214))) {
+        SafeerOkno(
+            ime = a?.displayName ?: packageName,
+            ikona = a?.iconArtwork?.url,
+            opis = a?.shortDescription.orEmpty(),
+            podatki = if (a == null) {
+                listOf(stringResource(R.string.safeer_loading_details))
+            } else {
+                listOfNotNull(
+                    PackageUtil.getInstalledVersionName(context, packageName).takeIf {
+                        it.isNotBlank()
+                    }?.let {
+                        stringResource(R.string.safeer_installed_version, it)
+                    },
+                    stringResource(R.string.safeer_available_version, a.versionName) +
+                        "  ·  ${a.size / (1024 * 1024)} MB",
+                    stringResource(R.string.safeer_source_google) + "  ·  " + a.packageName,
+                    a.developerName.takeIf { it.isNotBlank() }
+                )
+            },
+            podpisnik = a?.certificateSetList?.firstOrNull()?.certificateSet
+                ?.let { SafeerGoogle.podpisHex(it) }?.let { podpisZDvopicji(it) },
+            opozorilo = null,
+            opomba = opomba,
+            stanje = stanjeBesedilo,
+            gumbi = gumbi,
+            priljubljena = if (a != null) priljubljena else null,
+            preklopiPriljubljeno = { a?.let { viewModel.toggleFavourite(it) } },
+            zapri = zapri
+        )
+    }
+}

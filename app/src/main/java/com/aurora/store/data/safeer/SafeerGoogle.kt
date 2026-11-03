@@ -37,4 +37,49 @@ object SafeerGoogle {
         namescena -> Podrobnosti.NAPRAVA
         else -> Podrobnosti.PRIJAVA
     }
+
+    /** Stanje aplikacije Google v oknu Safeer (iz AppState zaledja Aurora). */
+    enum class Stanje { NALAGAM, NAPAKA, NI, NAMESCENA, POSODOBITEV, PRENOS, NAMESCAM }
+
+    enum class Dejanje { NAMESTI, POSODOBI, ODPRI, ODSTRANI, PREKLICI, DOVOLI_SHRAMBO, PONOVI }
+
+    /**
+     * Gumbi okna Google (lastnik 3. 11. 2026, 19:25: isto okno kot F-Droid). Placljive aplikacije in nakupov v trgovini
+     * ni, zato jih ne ponudimo za namestitev ali posodobitev (okno to pove). Igra z dodatnimi datotekami (OBB) najprej
+     * prosi za dostop do shrambe.
+     */
+    fun dejanja(
+        stanje: Stanje,
+        brezplacna: Boolean,
+        potrebujeShrambo: Boolean,
+        odpre: Boolean
+    ): List<Dejanje> {
+        val namesti = when {
+            !brezplacna -> null
+            potrebujeShrambo -> Dejanje.DOVOLI_SHRAMBO
+            else -> null
+        }
+        return when (stanje) {
+            Stanje.NALAGAM, Stanje.NAMESCAM -> emptyList()
+            Stanje.NAPAKA -> listOf(Dejanje.PONOVI)
+            Stanje.PRENOS -> listOf(Dejanje.PREKLICI)
+            Stanje.NI -> listOfNotNull(namesti ?: Dejanje.NAMESTI.takeIf { brezplacna })
+            Stanje.POSODOBITEV -> listOfNotNull(
+                namesti ?: Dejanje.POSODOBI.takeIf { brezplacna },
+                Dejanje.ODPRI.takeIf { odpre },
+                Dejanje.ODSTRANI
+            )
+            Stanje.NAMESCENA -> listOfNotNull(Dejanje.ODPRI.takeIf { odpre }, Dejanje.ODSTRANI)
+        }
+    }
+
+    /** Odtis potrdila iz Google Play (SHA-256, base64 URL) v sestnajstiski zapis kot pri F-Droid; null, ce ni veljaven. */
+    fun podpisHex(base64: String?): String? = try {
+        base64?.takeIf { it.isNotBlank() }?.let { b ->
+            java.util.Base64.getUrlDecoder().decode(b.trim().trimEnd('='))
+                .joinToString("") { "%02x".format(it) }
+        }
+    } catch (_: IllegalArgumentException) {
+        null
+    }
 }

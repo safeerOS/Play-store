@@ -138,6 +138,11 @@ fun AppDetailsScreen(
         com.aurora.store.compose.ui.safeer.SafeerPodrobnostiNaprave(packageName, onNavigateTo)
         return
     }
+    // Lastnik 3. 11. 2026 (19:25): s prijavo isto okno Safeer kot pri F-Droid; Aurora je samo zaledje.
+    if (podrobnosti == com.aurora.store.data.safeer.SafeerGoogle.Podrobnosti.GOOGLE) {
+        com.aurora.store.compose.ui.safeer.SafeerGoogleOkno(packageName, onNavigateTo, viewModel)
+        return
+    }
 
     val app by viewModel.app.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()

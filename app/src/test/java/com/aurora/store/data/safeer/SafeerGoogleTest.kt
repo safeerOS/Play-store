@@ -38,3 +38,49 @@ class SafeerGoogleTest {
             .isEqualTo(SafeerGoogle.Podrobnosti.GOOGLE)
     }
 }
+
+/** Gumbi okna Google Play v slogu Safeer (3. 11. 2026). */
+class SafeerGoogleOknoTest {
+
+    private fun dejanja(
+        st: SafeerGoogle.Stanje,
+        brezplacna: Boolean,
+        shramba: Boolean,
+        odpre: Boolean
+    ) = SafeerGoogle.dejanja(st, brezplacna, shramba, odpre)
+
+    @Test
+    fun placljivaSeNePonudi() {
+        assertThat(dejanja(SafeerGoogle.Stanje.NI, false, false, true)).isEmpty()
+        assertThat(dejanja(SafeerGoogle.Stanje.POSODOBITEV, false, false, true))
+            .containsExactly(SafeerGoogle.Dejanje.ODPRI, SafeerGoogle.Dejanje.ODSTRANI).inOrder()
+    }
+
+    @Test
+    fun namestitevInShramba() {
+        assertThat(dejanja(SafeerGoogle.Stanje.NI, true, false, true))
+            .containsExactly(SafeerGoogle.Dejanje.NAMESTI)
+        assertThat(dejanja(SafeerGoogle.Stanje.NI, true, true, true))
+            .containsExactly(SafeerGoogle.Dejanje.DOVOLI_SHRAMBO)
+        assertThat(dejanja(SafeerGoogle.Stanje.POSODOBITEV, true, false, false))
+            .containsExactly(SafeerGoogle.Dejanje.POSODOBI, SafeerGoogle.Dejanje.ODSTRANI).inOrder()
+        assertThat(dejanja(SafeerGoogle.Stanje.NAMESCENA, true, false, true))
+            .containsExactly(SafeerGoogle.Dejanje.ODPRI, SafeerGoogle.Dejanje.ODSTRANI).inOrder()
+        assertThat(dejanja(SafeerGoogle.Stanje.PRENOS, true, false, true))
+            .containsExactly(SafeerGoogle.Dejanje.PREKLICI)
+        assertThat(dejanja(SafeerGoogle.Stanje.NAPAKA, true, false, true))
+            .containsExactly(SafeerGoogle.Dejanje.PONOVI)
+        assertThat(dejanja(SafeerGoogle.Stanje.NAMESCAM, true, false, true)).isEmpty()
+    }
+
+    @Test
+    fun podpisIzBase64() {
+        // SHA-256 iz 32 bajtov 0x01..0x20, base64 URL brez polnila.
+        val b = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(ByteArray(32) { (it + 1).toByte() })
+        assertThat(SafeerGoogle.podpisHex(b))
+            .isEqualTo((1..32).joinToString("") { "%02x".format(it) })
+        assertThat(SafeerGoogle.podpisHex(null)).isNull()
+        assertThat(SafeerGoogle.podpisHex("!!")).isNull()
+    }
+}

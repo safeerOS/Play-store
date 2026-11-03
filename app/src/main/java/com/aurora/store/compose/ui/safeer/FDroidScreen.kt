@@ -427,98 +427,52 @@ private fun FDroidOkno(a: KatalogDatoteka.Aplikacija, vm: FDroidViewModel, zapri
     }
     val potrebno = istiVir &&
         (namescena == null || SafeerZvrsti.jePosodobitev(namescenaKoda, a.verzijaKoda, true))
-    val priljubljena = SafeerZvrsti.kljuc(a.vir, a.paket) in priljubljene
-    val prviGumb = remember { FocusRequester() }
-    // Zunanji pregled 3. 11. 2026: okno je imelo prazen confirmButton in fokus ni bil na gumbu.
-    LaunchedEffect(Unit) {
-        try {
-            prviGumb.requestFocus()
-        } catch (_: Exception) {}
+    val nameBesedilo = if (namescena != null) {
+        stringResource(R.string.safeer_installed_version, namescena) + "  ·  "
+    } else {
+        ""
     }
-    AlertDialog(
-        onDismissRequest = zapri,
-        containerColor = Color(0xFF141C1E),
-        title = { Text(a.ime, color = Meta, fontSize = 22.sp, fontWeight = FontWeight.Bold) },
-        text = {
-            Column {
-                Text(a.opis, color = Color.White, fontSize = 15.sp)
-                Spacer(Modifier.height(8.dp))
-                val nameBesedilo = if (namescena != null) {
-                    stringResource(R.string.safeer_installed_version, namescena) + "  ·  "
-                } else {
-                    ""
-                }
-                Text(
-                    nameBesedilo +
-                        stringResource(R.string.safeer_available_version, a.verzija) +
-                        "  ·  ${a.velikost / (1024 * 1024)} MB",
-                    color = Color(0xCCFFFFFF),
-                    fontSize = 14.sp
-                )
-                // Pred namestitvijo tudi paket in vir (zunanji pregled 3. 11. 2026).
-                Text("${vir.ime}  ·  ${a.paket}", color = Color(0xCCFFFFFF), fontSize = 14.sp)
-                // Prstni odtis podpisnika iz kazala (SHA-256), s katerim se paket preveri pred namestitvijo.
-                a.podpisniki.firstOrNull()?.let { podpis ->
-                    Text(
-                        stringResource(R.string.safeer_signer, podpis.chunked(2).joinToString(":")),
-                        color = Color(0x99FFFFFF),
-                        fontSize = 12.sp
-                    )
-                }
-                // Oznake iz kazala: oglasi, sledenje, neprosti deli (zunanji pregled 3. 11. 2026).
-                if (a.opozorila.isNotEmpty()) {
-                    val imena = a.opozorila.map { opozorilo(it) }.joinToString(", ")
-                    Text(
-                        stringResource(R.string.safeer_antifeatures, imena),
-                        color = Color(0xFFFFC870),
-                        fontSize = 14.sp
-                    )
-                }
-                if (!istiVir) {
-                    Text(
-                        stringResource(R.string.safeer_other_source),
-                        color = Meta,
-                        fontSize = 14.sp
-                    )
-                }
-                sporocila[a.paket]?.let { Text(it, color = Meta, fontSize = 13.sp) }
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SafeerGumb(
-                        when {
-                            !istiVir -> stringResource(R.string.safeer_close)
-                            namescena == null -> stringResource(R.string.safeer_install)
-                            potrebno -> stringResource(R.string.safeer_update)
-                            else -> stringResource(R.string.safeer_latest)
-                        },
-                        potrebno,
-                        Modifier.focusRequester(prviGumb)
-                    ) {
-                        if (potrebno) {
-                            vm.namesti(context, a)
-                        } else if (!istiVir) {
-                            zapri()
-                        }
-                    }
-                    if (istiVir) {
-                        SafeerGumb(stringResource(R.string.safeer_close), false, onClick = zapri)
-                    }
-                }
-                // Priljubljene v svoji vrstici: trije gumbi v eni vrstici na telefonu niso sli (3. 11. 2026).
-                Spacer(Modifier.height(8.dp))
-                SafeerGumb(
-                    stringResource(
-                        if (priljubljena) {
-                            R.string.safeer_fav_remove
-                        } else {
-                            R.string.safeer_fav_add
-                        }
-                    ),
-                    false
-                ) { SafeerPriljubljene.preklopi(context, a.vir, a.paket) }
-            }
+    val glavni = when {
+        !istiVir -> stringResource(R.string.safeer_close)
+        namescena == null -> stringResource(R.string.safeer_install)
+        potrebno -> stringResource(R.string.safeer_update)
+        else -> stringResource(R.string.safeer_latest)
+    }
+    val zapriBesedilo = stringResource(R.string.safeer_close)
+    // Oznake iz kazala: oglasi, sledenje, neprosti deli (zunanji pregled 3. 11. 2026).
+    val opozorila = a.opozorila.map { opozorilo(it) }.joinToString(", ")
+    SafeerOkno(
+        ime = a.ime,
+        ikona = FDroidVir.ikonaUrl(a.vir, a.ikona),
+        opis = a.opis,
+        podatki = listOf(
+            nameBesedilo + stringResource(R.string.safeer_available_version, a.verzija) +
+                "  ·  ${a.velikost / (1024 * 1024)} MB",
+            "${vir.ime}  ·  ${a.paket}"
+        ),
+        podpisnik = a.podpisniki.firstOrNull()?.let { podpisZDvopicji(it) },
+        opozorilo = if (opozorila.isNotEmpty()) {
+            stringResource(R.string.safeer_antifeatures, opozorila)
+        } else {
+            null
         },
-        confirmButton = {}
+        opomba = if (!istiVir) stringResource(R.string.safeer_other_source) else null,
+        stanje = sporocila[a.paket],
+        gumbi = buildList {
+            add(
+                GumbOkna(glavni, potrebno) {
+                    if (potrebno) {
+                        vm.namesti(context, a)
+                    } else if (!istiVir) {
+                        zapri()
+                    }
+                }
+            )
+            if (istiVir) add(GumbOkna(zapriBesedilo, false, zapri))
+        },
+        priljubljena = SafeerZvrsti.kljuc(a.vir, a.paket) in priljubljene,
+        preklopiPriljubljeno = { SafeerPriljubljene.preklopi(context, a.vir, a.paket) },
+        zapri = zapri
     )
 }
 

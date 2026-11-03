@@ -9,11 +9,8 @@ import android.view.KeyEvent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -44,7 +41,6 @@ import com.aurora.gplayapi.helpers.contracts.StreamContract
 import com.aurora.store.CategoryStash
 import com.aurora.store.MainViewModel
 import com.aurora.store.R
-import com.aurora.store.compose.composable.SafeerStoreTopBar
 import com.aurora.store.compose.composable.TrackerUpdateWarningDialog
 import com.aurora.store.compose.composition.LocalNetworkStatus
 import com.aurora.store.compose.navigation.Destination
@@ -55,7 +51,7 @@ import com.aurora.store.compose.ui.commons.CategoryBrowseScreen
 import com.aurora.store.compose.ui.commons.MoreSheet
 import com.aurora.store.compose.ui.commons.NetworkScreen
 import com.aurora.store.compose.ui.favourite.FavouriteScreen
-import com.aurora.store.compose.ui.safeer.SafeerTvTrgovina
+import com.aurora.store.compose.ui.safeer.SafeerTrgovina
 import com.aurora.store.compose.ui.sheets.AppUpdateSheet
 import com.aurora.store.compose.ui.updates.UpdatesScreen
 import com.aurora.store.data.model.ExodusTracker
@@ -86,7 +82,6 @@ fun MainScreen(
     onNavigateTo: (Destination) -> Unit = {}
 ) {
     val context = LocalContext.current
-    val tv = remember { PackageUtil.isTv(context) }
     val networkStatus = LocalNetworkStatus.current
     val updates by mainViewModel.updateHelper.updates.collectAsStateWithLifecycle(
         initialValue = null
@@ -230,6 +225,50 @@ fun MainScreen(
                 .background(Color(0xEA0D1214))
         )
 
+        // Posodobitev Google Play (opozorilo o sledilcih, dostop do shrambe za OBB) - za seznam posodobitev Safeer.
+        fun performUpdate(update: Update) {
+            if (update.fileList.requiresObbDir() &&
+                !isGranted(context, PermissionType.STORAGE_MANAGER)
+            ) {
+                checkingJobs.remove(update.packageName)
+                onNavigateTo(
+                    Destination.PermissionRationale(
+                        setOf(PermissionType.STORAGE_MANAGER)
+                    )
+                )
+            } else {
+                updatesViewModel.download(update)
+            }
+        }
+
+        val zahtevajPosodobitev: (Update) -> Unit = { update ->
+            if (!Preferences.getBoolean(
+                    context,
+                    PREFERENCE_UPDATES_WARN_TRACKERS,
+                    false
+                )
+            ) {
+                performUpdate(update)
+            } else {
+                val job = coroutineScope.launch {
+                    val installedVc = PackageUtil.getInstalledVersionCode(
+                        context,
+                        update.packageName
+                    )
+                    val trackers = updatesViewModel.getNewTrackers(
+                        update.packageName,
+                        installedVc
+                    )
+                    if (trackers.isEmpty()) {
+                        performUpdate(update)
+                    } else {
+                        trackerWarning = update to trackers
+                    }
+                }
+                checkingJobs[update.packageName] = job
+            }
+        }
+
         // Vsebina izbrane vrste (Safeer, F-Droid, IzzyOnDroid, Google Play) - ista za telefon in TV.
         val vsebina: @Composable () -> Unit = {
             when {
@@ -252,51 +291,10 @@ fun MainScreen(
 
                 // 1) Posodobitve
                 selectedType == 2 -> {
-                    fun performUpdate(update: Update) {
-                        if (update.fileList.requiresObbDir() &&
-                            !isGranted(context, PermissionType.STORAGE_MANAGER)
-                        ) {
-                            checkingJobs.remove(update.packageName)
-                            onNavigateTo(
-                                Destination.PermissionRationale(
-                                    setOf(PermissionType.STORAGE_MANAGER)
-                                )
-                            )
-                        } else {
-                            updatesViewModel.download(update)
-                        }
-                    }
-
                     UpdatesScreen(
                         viewModel = updatesViewModel,
                         onNavigateTo = ::handleNavigation,
-                        onRequestUpdate = { update ->
-                            if (!Preferences.getBoolean(
-                                    context,
-                                    PREFERENCE_UPDATES_WARN_TRACKERS,
-                                    false
-                                )
-                            ) {
-                                performUpdate(update)
-                            } else {
-                                val job = coroutineScope.launch {
-                                    val installedVc = PackageUtil.getInstalledVersionCode(
-                                        context,
-                                        update.packageName
-                                    )
-                                    val trackers = updatesViewModel.getNewTrackers(
-                                        update.packageName,
-                                        installedVc
-                                    )
-                                    if (trackers.isEmpty()) {
-                                        performUpdate(update)
-                                    } else {
-                                        trackerWarning = update to trackers
-                                    }
-                                }
-                                checkingJobs[update.packageName] = job
-                            }
-                        },
+                        onRequestUpdate = zahtevajPosodobitev,
                         onRequestUpdateAll = { selectedUpdates ->
                             val needsObb = selectedUpdates.any {
                                 it.fileList.requiresObbDir()
@@ -387,71 +385,24 @@ fun MainScreen(
                 }
             }
         }
-        val zgornjaVrstica: @Composable () -> Unit = {
-            SafeerStoreTopBar(
-                selectedType = selectedType,
-                brezGoogla = brezGoogla,
-                selectedChartIndex = selectedChartIndex,
-                selectedCategory = selectedCategory,
-                categories = categories,
-                updateCount = updateCount,
-                firstItemFocusRequester = topBarFocusRequester,
-                onTypeSelected = { newType ->
-                    selectedType = newType
+        // En vmesnik za TV, tablico in telefon (lastnik 3. 11. 2026, 19:25 in 20:30); Google je vir v njem.
+        CompositionLocalProvider(LocalContentColor provides Color.White) {
+            SafeerTrgovina(
+                google = !brezGoogla,
+                googlePosodobitve = updates.orEmpty(),
+                googlePrenosi = downloads.filter { !it.isFinished }.map { it.packageName }.toSet(),
+                posodobiGoogle = zahtevajPosodobitev,
+                streamViewModel = streamViewModel,
+                izberiVrsto = { vrsta ->
+                    selectedType = vrsta
                     selectedCategory = null
+                    selectedChartIndex = 0
                 },
-                onChartSelected = { newChart ->
-                    selectedChartIndex = newChart
-                    selectedCategory = null
-                },
-                onCategorySelected = { newCat ->
-                    selectedCategory = newCat
-                },
-                onSearchClick = {
-                    onNavigateTo(Destination.SafeerIskanje(google = !brezGoogla))
-                },
-                onDownloadsClick = { onNavigateTo(Destination.Downloads) },
-                onMoreClick = { showMoreSheet = true }
-            )
-        }
-
-        if (tv) {
-            // TV: en vmesnik s prijavo ali brez (lastnik 3. 11. 2026, 17:48 in 19:25), Google je vir v njem.
-            CompositionLocalProvider(LocalContentColor provides Color.White) {
-                SafeerTvTrgovina(
-                    google = !brezGoogla,
-                    googlePosodobitev = updateCount,
-                    izberiVrsto = { vrsta ->
-                        selectedType = vrsta
-                        selectedCategory = null
-                        selectedChartIndex = 0
-                    },
-                    onNavigateTo = onNavigateTo,
-                    onPrenosi = { onNavigateTo(Destination.Downloads) },
-                    onRacun = { showMoreSheet = true }
-                ) {
-                    Column(Modifier.fillMaxSize()) {
-                        // Lestvica in zvrst Google Play ostaneta v vrstici nad vsebino Google.
-                        if (selectedType in 0..1) zgornjaVrstica()
-                        Box(Modifier.fillMaxSize()) { vsebina() }
-                    }
-                }
-            }
-        } else {
-            Scaffold(
-                containerColor = Color.Transparent,
-                contentColor = Color.White,
-                topBar = { zgornjaVrstica() }
-            ) { paddingValues ->
-                CompositionLocalProvider(LocalContentColor provides Color.White) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(paddingValues)
-                    ) {
-                        vsebina()
-                    }
-                }
+                onNavigateTo = onNavigateTo,
+                onPrenosi = { onNavigateTo(Destination.Downloads) },
+                onRacun = { showMoreSheet = true }
+            ) {
+                Box(Modifier.fillMaxSize()) { vsebina() }
             }
         }
     }

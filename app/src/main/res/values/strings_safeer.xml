@@ -121,4 +121,8 @@
     <string name="safeer_updates_google">Updates from Google Play: %1$d</string>
     <string name="safeer_updates_row">%1$s · installed %2$s → %3$s</string>
     <string name="safeer_sign_in_optional">Optional, with your own account</string>
+    <string name="safeer_allow_storage">Allow storage access</string>
+    <string name="safeer_installing">Installing …</string>
+    <string name="safeer_paid_app">Paid app (%1$s). Purchases are not available in Safeer Play Store, so it cannot be installed here.</string>
+    <string name="safeer_needs_storage">This app needs extra files (OBB): allow storage access first.</string>
 </resources>

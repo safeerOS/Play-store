@@ -17,6 +17,15 @@ class SafeerGoogleTest {
         assertThat(SafeerGoogle.imaSejo("")).isFalse()
         assertThat(SafeerGoogle.imaSejo("  ")).isFalse()
         assertThat(SafeerGoogle.imaSejo("{\"email\":\"x\"}")).isTrue()
+        // Star anonimen racun (delilnik zetonov) ni seja: anonimne prijave v Safeer ni.
+        assertThat(SafeerGoogle.imaSejo("{\"email\":\"x\"}", anonimen = true)).isFalse()
+    }
+
+    @Test
+    fun brezSejeMeniPonudiPrijavoNeAnonimno() {
+        // Lastnik 3. 11. 2026, 19:26: »Anonimno / Ni na voljo« se ne pokaze.
+        assertThat(SafeerGoogle.glava(false)).isEqualTo(SafeerGoogle.Glava.PRIJAVA)
+        assertThat(SafeerGoogle.glava(true)).isEqualTo(SafeerGoogle.Glava.RACUN)
     }
 
     @Test

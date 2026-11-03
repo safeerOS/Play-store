@@ -13,8 +13,17 @@ package com.aurora.store.data.safeer
  */
 object SafeerGoogle {
 
-    /** Seja Google obstaja, ce ima privzeti racun shranjene podatke prijave (JSON AuthData). */
-    fun imaSejo(authDataJson: String?): Boolean = !authDataJson.isNullOrBlank()
+    /**
+     * Seja Google obstaja, ce ima privzeti racun shranjene podatke prijave (JSON AuthData) in ni anonimen: anonimne
+     * prijave (delilnik zetonov) v Safeer ni (lastnik 1. 11. 2026), star anonimen racun bi ob prvem klicu padel.
+     */
+    fun imaSejo(authDataJson: String?, anonimen: Boolean = false): Boolean =
+        !anonimen && !authDataJson.isNullOrBlank()
+
+    /** Glava racuna v meniju: brez seje ponudi prijavo, nikoli »Anonimno / Ni na voljo« (lastnik 3. 11. 2026, 19:26). */
+    enum class Glava { RACUN, PRIJAVA }
+
+    fun glava(imaSejo: Boolean): Glava = if (imaSejo) Glava.RACUN else Glava.PRIJAVA
 
     /** Kaj pokaze zaslon podrobnosti aplikacije. */
     enum class Podrobnosti { GOOGLE, NAPRAVA, PRIJAVA }

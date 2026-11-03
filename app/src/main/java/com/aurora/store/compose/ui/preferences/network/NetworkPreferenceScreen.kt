@@ -159,12 +159,17 @@ private fun ScreenContent(
                 .padding(paddingValues)
                 .fillMaxSize()
         ) {
-            item {
-                ListItem(
-                    modifier = Modifier.clickable { onNavigateTo(Destination.Dispenser) },
-                    headlineContent = { Text(stringResource(R.string.pref_dispenser_title)) },
-                    supportingContent = { Text(stringResource(R.string.pref_dispenser_summary)) }
-                )
+            // Delilniki zetonov so samo za anonimno prijavo, ki je v Safeer ni (lastnik 3. 11. 2026).
+            if (com.aurora.store.BuildConfig.SHOW_ANONYMOUS_LOGIN) {
+                item {
+                    ListItem(
+                        modifier = Modifier.clickable { onNavigateTo(Destination.Dispenser) },
+                        headlineContent = { Text(stringResource(R.string.pref_dispenser_title)) },
+                        supportingContent = {
+                            Text(stringResource(R.string.pref_dispenser_summary))
+                        }
+                    )
+                }
             }
             item {
                 ListItem(

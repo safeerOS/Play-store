@@ -88,9 +88,12 @@ class AuthProvider @Inject constructor(
      * gplayapi pade (lastnik 3. 11. 2026) - ena preverba za vse klice ([com.aurora.store.data.safeer.SafeerGoogle]).
      */
     val imaGoogleSejo: Boolean
-        get() = com.aurora.store.data.safeer.SafeerGoogle.imaSejo(
-            defaultAccountSnapshot()?.authDataJson
-        )
+        get() = defaultAccountSnapshot().let {
+            com.aurora.store.data.safeer.SafeerGoogle.imaSejo(
+                it?.authDataJson,
+                it?.isAnonymous == true
+            )
+        }
 
     /** Whether the default account is anonymous. Served from the cache when warm (see [init]). */
     val isAnonymous: Boolean

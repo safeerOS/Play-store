@@ -175,20 +175,28 @@ private fun AccountHeader(viewModel: MoreViewModel, onNavigateToAccounts: () -> 
                 .weight(1f)
                 .padding(horizontal = dimensionResource(R.dimen.spacing_medium))
         ) {
+            // Brez seje: prijava z lastnim racunom kot obicajna izbira, brez »Anonimno / Ni na voljo«.
+            val prijava = com.aurora.store.data.safeer.SafeerGoogle.glava(
+                viewModel.authProvider.imaGoogleSejo
+            ) == com.aurora.store.data.safeer.SafeerGoogle.Glava.PRIJAVA
             Text(
-                text = if (isAnonymous) {
+                text = if (prijava) {
+                    stringResource(R.string.safeer_sign_in_google)
+                } else if (isAnonymous) {
                     stringResource(R.string.account_anonymous)
                 } else {
-                    viewModel.authProvider.authData?.userProfile?.name
-                        ?: stringResource(R.string.status_unavailable)
+                    viewModel.authProvider.authData?.userProfile?.name.orEmpty()
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = viewModel.authProvider.authData?.userProfile?.email
-                    ?: stringResource(R.string.status_unavailable),
+                text = if (prijava) {
+                    stringResource(R.string.safeer_sign_in_optional)
+                } else {
+                    viewModel.authProvider.authData?.userProfile?.email.orEmpty()
+                },
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

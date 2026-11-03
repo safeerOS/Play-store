@@ -16,22 +16,32 @@ import java.text.Normalizer
 object SafeerLupa {
     const val NAJVEC_ZGODOVINE = 5
 
+    // N8 (neodvisni pregled 3. 11. 2026): izrazi enkrat, ne ob vsaki crki za vsako od ~6000 imen.
+    private val NAGLASI = Regex("\\p{Mn}+")
+    private val NE_CRKE = Regex("[^\\p{L}\\p{N}]+")
+    private val PRESLEDKI = Regex("\\s+")
+
     fun kljuc(beseda: String): String =
-        Normalizer.normalize(beseda.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
+        Normalizer.normalize(beseda.lowercase(), Normalizer.Form.NFD).replace(NAGLASI, "")
             .replace("đ", "d").replace("ł", "l").replace("ø", "o").replace("ß", "ss")
-            .replace(Regex("[^\\p{L}\\p{N}]+"), "")
+            .replace(NE_CRKE, "")
 
     private fun besede(niz: String): List<String> =
-        niz.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+        niz.trim().split(PRESLEDKI).filter { it.isNotBlank() }
+
+    /** Kljuc imena (brez naglasov, malih crk, besede s presledkom) - za katalog se izracuna enkrat. */
+    fun kljucImena(ime: String): String = besede(ime).joinToString(" ") { kljuc(it) }
 
     /**
      * 3 = ime se zacne s poizvedbo, 2 = beseda v imenu se zacne z njo, 1 = ime brez presledkov se zacne s poizvedbo
      * brez presledkov (sele od 4 znakov), 0 = ne ujema.
      */
-    fun ujemanje(ime: String, poizvedba: String): Int {
-        val q = besede(poizvedba).joinToString(" ") { kljuc(it) }.trim()
+    fun ujemanje(ime: String, poizvedba: String): Int = ujemanjeKljuca(kljucImena(ime), poizvedba)
+
+    /** Kot [ujemanje], z ze izracunanim kljucem imena ([kljucImena]). */
+    fun ujemanjeKljuca(i: String, poizvedba: String): Int {
+        val q = kljucImena(poizvedba).trim()
         if (q.isEmpty()) return 0
-        val i = besede(ime).joinToString(" ") { kljuc(it) }
         val qs = q.replace(" ", "")
         return when {
             i.startsWith(q) -> 3
@@ -47,7 +57,17 @@ object SafeerLupa {
         poizvedba: String,
         najvec: Int,
         ime: (T) -> String
-    ): List<T> = seznam.map { it to ujemanje(ime(it), poizvedba) }.filter { it.second > 0 }
+    ): List<T> = najboljsiPoKljucih(seznam, seznam.map { kljucImena(ime(it)) }, poizvedba, najvec, ime)
+
+    /** Kot [najboljsi], s kljuci imen, izracunanimi enkrat na katalog ([kljuci] po vrsti kot [seznam]). */
+    fun <T> najboljsiPoKljucih(
+        seznam: List<T>,
+        kljuci: List<String>,
+        poizvedba: String,
+        najvec: Int,
+        ime: (T) -> String
+    ): List<T> = seznam.indices.map { seznam[it] to ujemanjeKljuca(kljuci[it], poizvedba) }
+        .filter { it.second > 0 }
         .sortedWith(
             compareByDescending<Pair<T, Int>> { it.second }.thenBy { ime(it.first).lowercase() }
         )

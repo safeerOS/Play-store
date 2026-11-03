@@ -70,4 +70,19 @@ class SafeerLupaTest {
             .containsExactly("AgePony: Encrypt & Sign")
         assertThat(SafeerLupa.najboljsi(imena, "", 10) { it }).isEmpty()
     }
+
+    @Test
+    fun kljuciImenEnakoKotUjemanje() {
+        // N8: kljuci imen, izracunani enkrat, dajo isto oceno kot ujemanje za vse skupne primere.
+        for (o in primeri("ujemanje")) {
+            val ime = niz(o["ime"])!!
+            val q = niz(o["q"])!!
+            assertThat(SafeerLupa.ujemanjeKljuca(SafeerLupa.kljucImena(ime), q))
+                .isEqualTo(SafeerLupa.ujemanje(ime, q))
+        }
+        val imena = listOf("VLC", "Reverb", "VlcFreemote")
+        assertThat(
+            SafeerLupa.najboljsiPoKljucih(imena, imena.map { SafeerLupa.kljucImena(it) }, "vlc", 5) { it }
+        ).containsExactly("VLC", "VlcFreemote").inOrder()
+    }
 }

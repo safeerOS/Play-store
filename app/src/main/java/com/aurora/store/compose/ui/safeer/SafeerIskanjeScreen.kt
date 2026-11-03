@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -118,7 +119,18 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
     // v polju pokazal sele po nekaj sekundah). Zadetki se zato racunajo v ozadju, z kratkim zamikom med tipkanjem.
     var zadetkiF by remember { mutableStateOf(emptyList<KatalogDatoteka.Povzetek>()) }
     var zadetkiI by remember { mutableStateOf(emptyList<KatalogDatoteka.Povzetek>()) }
-    LaunchedEffect(katalog, katalogI, q) {
+    // N8: kljuci imen enkrat na katalog (ne ob vsaki crki za vsako ime), v ozadju.
+    val kljuciF by produceState(emptyList<String>(), katalog) {
+        value = withContext(Dispatchers.Default) {
+            katalog?.aplikacije?.map { SafeerLupa.kljucImena(it.ime) }.orEmpty()
+        }
+    }
+    val kljuciI by produceState(emptyList<String>(), katalogI) {
+        value = withContext(Dispatchers.Default) {
+            katalogI?.aplikacije?.map { SafeerLupa.kljucImena(it.ime) }.orEmpty()
+        }
+    }
+    LaunchedEffect(katalog, katalogI, kljuciF, kljuciI, q) {
         if (q.isBlank()) {
             zadetkiF = emptyList()
             zadetkiI = emptyList()
@@ -126,12 +138,12 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
         }
         delay(150)
         val izid = withContext(Dispatchers.Default) {
-            val vF = katalog?.let {
-                SafeerLupa.najboljsi(it.aplikacije, q, NAJVEC_FDROID) { a -> a.ime }
-            }.orEmpty()
-            val vI = katalogI?.let {
-                SafeerLupa.najboljsi(it.aplikacije, q, NAJVEC_FDROID) { a -> a.ime }
-            }.orEmpty()
+            fun isci(k: FDroidVir.Katalog?, kljuci: List<String>) =
+                k?.aplikacije?.takeIf { it.size == kljuci.size }?.let {
+                    SafeerLupa.najboljsiPoKljucih(it, kljuci, q, NAJVEC_FDROID) { a -> a.ime }
+                }.orEmpty()
+            val vF = isci(katalog, kljuciF)
+            val vI = isci(katalogI, kljuciI)
             vF to vI
         }
         zadetkiF = izid.first

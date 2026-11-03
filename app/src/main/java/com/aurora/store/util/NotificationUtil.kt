@@ -15,6 +15,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.PendingIntentCompat
 import androidx.core.content.getSystemService
 import com.aurora.Constants
+import com.aurora.store.BuildConfig
 import com.aurora.store.ComposeActivity
 import com.aurora.store.R
 import com.aurora.store.compose.navigation.Screen
@@ -34,13 +35,13 @@ import kotlin.math.absoluteValue
 object NotificationUtil {
 
     // Channel groups: headings the individual channels are filed under in system settings.
-    private val GROUP_CHANNELS_ACTIVITY = "${com.aurora.store.BuildConfig.APPLICATION_ID}.channels.ACTIVITY"
-    private val GROUP_CHANNELS_ALERTS = "${com.aurora.store.BuildConfig.APPLICATION_ID}.channels.ALERTS"
+    private val GROUP_CHANNELS_ACTIVITY = "${BuildConfig.APPLICATION_ID}.channels.ACTIVITY"
+    private val GROUP_CHANNELS_ALERTS = "${BuildConfig.APPLICATION_ID}.channels.ALERTS"
 
     // Terminal install/failure notifications are bundled under a group so a bulk update
     // shows a single collapsible summary instead of one notification per app.
-    private val GROUP_INSTALLED = "${com.aurora.store.BuildConfig.APPLICATION_ID}.INSTALLED"
-    private val GROUP_FAILED = "${com.aurora.store.BuildConfig.APPLICATION_ID}.FAILED"
+    private val GROUP_INSTALLED = "${BuildConfig.APPLICATION_ID}.INSTALLED"
+    private val GROUP_FAILED = "${BuildConfig.APPLICATION_ID}.FAILED"
 
     // Fixed IDs for the two group summaries. Kept well clear of the per-app IDs
     // (packageName.hashCode()) and the worker IDs (100/200/500/501).

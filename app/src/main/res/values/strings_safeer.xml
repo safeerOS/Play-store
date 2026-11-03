@@ -74,4 +74,5 @@
     <string name="safeer_izzy_unavailable">IzzyOnDroid is unreachable. Check your connection and try again.</string>
     <string name="safeer_izzy_verified_installing">Verified (checksum and IzzyOnDroid signer), installing …</string>
     <string name="safeer_other_source">Installed from another source (different signature) - update it from the same source.</string>
+    <string name="safeer_signer">Signer (SHA-256): %1$s</string>
 </resources>

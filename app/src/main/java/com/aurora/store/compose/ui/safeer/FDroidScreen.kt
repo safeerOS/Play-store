@@ -398,6 +398,14 @@ internal fun FDroidPodrobnosti(a: FDroidVir.Aplikacija, vm: FDroidViewModel, zap
                 )
                 // Pred namestitvijo tudi paket in vir (zunanji pregled 3. 11. 2026).
                 Text("${vir.ime}  ·  ${a.paket}", color = Color(0xCCFFFFFF), fontSize = 14.sp)
+                // Prstni odtis podpisnika iz kazala (SHA-256), s katerim se paket preveri pred namestitvijo.
+                a.podpisniki.firstOrNull()?.let { podpis ->
+                    Text(
+                        stringResource(R.string.safeer_signer, podpis.chunked(2).joinToString(":")),
+                        color = Color(0x99FFFFFF),
+                        fontSize = 12.sp
+                    )
+                }
                 if (!istiVir) {
                     Text(
                         stringResource(R.string.safeer_other_source),

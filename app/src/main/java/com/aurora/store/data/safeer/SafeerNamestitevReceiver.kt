@@ -42,10 +42,11 @@ class SafeerNamestitevReceiver : BroadcastReceiver() {
                     }
                 }
             }
-            PackageInstaller.STATUS_SUCCESS -> SafeerIzdaje.namestitevUspela(
-                paket,
-                context.getString(R.string.safeer_installed)
-            )
+            PackageInstaller.STATUS_SUCCESS -> {
+                // N2: vir namestitve velja sele, ko namestitev uspe.
+                SafeerViriNamestitev.uspela(context, paket)
+                SafeerIzdaje.namestitevUspela(paket, context.getString(R.string.safeer_installed))
+            }
             else -> {
                 val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
                 Log.w("SafeerIzdaje", "Namestitev $paket: status $status $msg")

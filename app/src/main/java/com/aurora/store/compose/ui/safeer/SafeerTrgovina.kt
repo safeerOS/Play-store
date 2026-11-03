@@ -840,8 +840,15 @@ private fun Posodobitve(
                     modifier = Modifier.focusProperties { left = levo },
                     naslov = p.ime,
                     opis = stringResource(R.string.safeer_updates_row, p.vir, p.namesceno, p.novo),
-                    stanje = sporocila[p.paket],
-                    desno = stringResource(R.string.safeer_update)
+                    stanje = if (p.lePokazi) {
+                        stringResource(R.string.safeer_not_ours_short)
+                    } else {
+                        sporocila[p.paket]
+                    },
+                    desno = stringResource(
+                        if (p.lePokazi) R.string.safeer_more else R.string.safeer_update
+                    ),
+                    poudarek = !p.lePokazi
                 ) {
                     p.safeer?.let { vmS.namesti(context, it) }
                     p.odprt?.let {

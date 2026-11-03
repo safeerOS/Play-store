@@ -12,6 +12,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aurora.store.data.safeer.FDroidVir
 import com.aurora.store.data.safeer.KatalogDatoteka
+import com.aurora.store.data.safeer.OdprtiViriPravila
+import com.aurora.store.data.safeer.SafeerViriNamestitev
 import com.aurora.store.data.safeer.SafeerZvrsti
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,7 +34,9 @@ class SafeerTvViewModel : ViewModel() {
         val namesceno: String,
         val novo: String,
         val odprt: KatalogDatoteka.Aplikacija? = null,
-        val safeer: SafeerViewModel.Vrstica? = null
+        val safeer: SafeerViewModel.Vrstica? = null,
+        /** N2: aplikacije ni iz tega vira namestila ta trgovina - samo pokazemo, od kod bi bila. */
+        val lePokazi: Boolean = false
     )
 
     private val _moje = MutableStateFlow<List<Moja>?>(null)
@@ -62,48 +66,65 @@ class SafeerTvViewModel : ViewModel() {
 
     fun naloziPosodobitve(context: Context, safeer: List<SafeerViewModel.Vrstica>) {
         viewModelScope.launch(Dispatchers.IO) {
-            val pm = context.packageManager
-            val kode = HashMap<String, Long>()
-            val imena = HashMap<String, String>()
-            for (a in namescene(context)) {
-                try {
-                    val info = pm.getPackageInfo(a.packageName, 0)
-                    kode[a.packageName] = PackageInfoCompat.getLongVersionCode(info)
-                    imena[a.packageName] = info.versionName ?: "?"
-                } catch (_: Exception) {}
+            // N1: pokvarjen katalog ali napaka PackageManagerja ne sme sesuti trgovine (prej brez try).
+            try {
+                _posodobitve.value = posodobitve(context, safeer)
+            } catch (e: Exception) {
+                android.util.Log.w("SafeerTrgovina", "Posodobitve: ${e.javaClass.simpleName}")
+                if (_posodobitve.value == null) _posodobitve.value = emptyList()
             }
-            val izid = mutableListOf<Posodobitev>()
-            safeer.filter { it.posodobitev }.forEach {
-                izid += Posodobitev(
-                    it.paket.paket,
-                    it.paket.ime,
-                    "Safeer",
-                    it.namesceno.orEmpty(),
-                    it.paket.verzija,
-                    safeer = it
+        }
+    }
+
+    private fun posodobitve(
+        context: Context,
+        safeer: List<SafeerViewModel.Vrstica>
+    ): List<Posodobitev> {
+        val pm = context.packageManager
+        val kode = HashMap<String, Long>()
+        val imena = HashMap<String, String>()
+        for (a in namescene(context)) {
+            try {
+                val info = pm.getPackageInfo(a.packageName, 0)
+                kode[a.packageName] = PackageInfoCompat.getLongVersionCode(info)
+                imena[a.packageName] = info.versionName ?: "?"
+            } catch (_: Exception) {}
+        }
+        val izid = mutableListOf<Posodobitev>()
+        safeer.filter { it.posodobitev }.forEach {
+            izid += Posodobitev(
+                it.paket.paket,
+                it.paket.ime,
+                "Safeer",
+                it.namesceno.orEmpty(),
+                it.paket.verzija,
+                safeer = it
+            )
+        }
+        for (vir in FDroidVir.VIRI) {
+            for (a in FDroidVir.novejse(context, vir, kode)) {
+                val isti = FDroidVir.istiPodpis(
+                    FDroidVir.podpisnikiNamescene(context, a.paket),
+                    a.podpisniki
                 )
-            }
-            for (vir in FDroidVir.VIRI) {
-                for (a in FDroidVir.novejse(context, vir, kode)) {
-                    val isti = FDroidVir.istiPodpis(
-                        FDroidVir.podpisnikiNamescene(context, a.paket),
-                        a.podpisniki
+                if (SafeerZvrsti.jePosodobitev(kode[a.paket], a.verzijaKoda, isti) &&
+                    izid.none { it.paket == a.paket }
+                ) {
+                    // N2: samodejno samo, ce je aplikacijo iz tega vira namestila ta trgovina.
+                    val zapisan = SafeerViriNamestitev.vir(context, a.paket)
+                    izid += Posodobitev(
+                        a.paket,
+                        a.ime,
+                        vir.ime,
+                        imena[a.paket].orEmpty(),
+                        a.verzija,
+                        odprt = a,
+                        lePokazi = OdprtiViriPravila.posodobitev(zapisan, vir.id) !=
+                            OdprtiViriPravila.Posodobitev.PONUDI
                     )
-                    if (SafeerZvrsti.jePosodobitev(kode[a.paket], a.verzijaKoda, isti) &&
-                        izid.none { it.paket == a.paket }
-                    ) {
-                        izid += Posodobitev(
-                            a.paket,
-                            a.ime,
-                            vir.ime,
-                            imena[a.paket].orEmpty(),
-                            a.verzija,
-                            odprt = a
-                        )
-                    }
                 }
             }
-            _posodobitve.value = izid.sortedBy { it.ime.lowercase() }
         }
+        return izid.sortedBy { it.ime.lowercase() }
     }
 }

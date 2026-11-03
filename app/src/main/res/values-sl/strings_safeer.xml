@@ -125,4 +125,8 @@
     <string name="safeer_installing">Nameščam …</string>
     <string name="safeer_paid_app">Plačljiva aplikacija (%1$s). Nakupi v Safeer Play Store niso na voljo, zato je tu ni mogoče namestiti.</string>
     <string name="safeer_needs_storage">Aplikacija potrebuje dodatne datoteke (OBB): najprej dovoli dostop do shrambe.</string>
+    <string name="safeer_not_in_catalog">Te aplikacije ni več v katalogu.</string>
+    <string name="safeer_not_our_install">V viru %1$s je na voljo novejša različica %2$s, vendar te aplikacije ta trgovina ni namestila iz vira %1$s, zato je ne ponudimo kot posodobitev.</string>
+    <string name="safeer_not_ours_short">Ni namestila ta trgovina</string>
+    <string name="safeer_signer_google">Podpisnik (po podatkih Google Play): %1$s</string>
 </resources>

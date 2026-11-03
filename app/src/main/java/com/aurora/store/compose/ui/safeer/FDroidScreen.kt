@@ -66,6 +66,8 @@ import com.aurora.store.compose.composable.rememberSafeerMreza
 import com.aurora.store.compose.composable.safeerMreza
 import com.aurora.store.data.safeer.FDroidVir
 import com.aurora.store.data.safeer.KatalogDatoteka
+import com.aurora.store.data.safeer.OdprtiViriPravila
+import com.aurora.store.data.safeer.SafeerViriNamestitev
 import com.aurora.store.data.safeer.SafeerIzdaje
 import com.aurora.store.data.safeer.SafeerPriljubljene
 import com.aurora.store.data.safeer.SafeerZvrsti
@@ -163,6 +165,7 @@ class FDroidViewModel : ViewModel() {
                     a.paket,
                     context.getString(besedila(FDroidVir.repo(a.vir)).preverjeno)
                 )
+                SafeerViriNamestitev.zacni(context, a.paket, a.vir)
                 SafeerIzdaje.namesti(context, f, a.paket)
             } catch (e: SecurityException) {
                 SafeerIzdaje.sporoci(
@@ -395,22 +398,56 @@ internal fun FDroidPodrobnosti(
 ) {
     val context = LocalContext.current.applicationContext
     val vir = FDroidVir.repo(p.vir)
-    val a by produceState<KatalogDatoteka.Aplikacija?>(null, p) {
-        value = withContext(Dispatchers.IO) { FDroidVir.podrobnosti(context, vir, p.paket) }
+    // N7 (neodvisni pregled 3. 11. 2026): »Nalagam« in »ni vec v katalogu« sta locena; branje z diska ne sesuje.
+    val a by produceState<Branje>(Branje.Nalagam, p) {
+        value = withContext(Dispatchers.IO) {
+            try {
+                FDroidVir.podrobnosti(context, vir, p.paket)?.let { Branje.Ima(it) } ?: Branje.Ni
+            } catch (_: Exception) {
+                Branje.Ni
+            }
+        }
     }
-    val aplikacija = a
-    if (aplikacija == null) {
-        AlertDialog(
-            onDismissRequest = zapri,
-            containerColor = Color(0xFF141C1E),
-            title = { Text(p.ime, color = Meta, fontSize = 22.sp, fontWeight = FontWeight.Bold) },
-            text = { Text(stringResource(R.string.safeer_loading_details), color = Color.White) },
-            confirmButton = {}
+    when (val b = a) {
+        is Branje.Ima -> FDroidOkno(b.aplikacija, vm, zapri)
+        else -> SafeerOkno(
+            ime = p.ime,
+            ikona = FDroidVir.ikonaUrl(p.vir, p.ikona),
+            opis = "",
+            podatki = listOf(
+                stringResource(
+                    if (b == Branje.Nalagam) {
+                        R.string.safeer_loading_details
+                    } else {
+                        R.string.safeer_not_in_catalog
+                    }
+                )
+            ),
+            podpisnik = null,
+            opozorilo = null,
+            opomba = null,
+            stanje = null,
+            gumbi = emptyList(),
+            priljubljena = null,
+            preklopiPriljubljeno = {},
+            zapri = zapri
         )
-        return
     }
-    FDroidOkno(aplikacija, vm, zapri)
 }
+
+private sealed interface Branje {
+    data object Nalagam : Branje
+    data object Ni : Branje
+    data class Ima(val aplikacija: KatalogDatoteka.Aplikacija) : Branje
+}
+
+/** Stanje namescene aplikacije (z ozadja: PackageManager ne na glavni niti). */
+private class Namestitev(
+    val ime: String?,
+    val koda: Long?,
+    val istiPodpis: Boolean,
+    val posodobitev: OdprtiViriPravila.Posodobitev
+)
 
 @Composable
 private fun FDroidOkno(a: KatalogDatoteka.Aplikacija, vm: FDroidViewModel, zapri: () -> Unit) {
@@ -418,15 +455,27 @@ private fun FDroidOkno(a: KatalogDatoteka.Aplikacija, vm: FDroidViewModel, zapri
     val sporocila by SafeerIzdaje.sporocila.collectAsStateWithLifecycle()
     val priljubljene by SafeerPriljubljene.seznam.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { SafeerPriljubljene.nalozi(context) }
-    val namescena = remember(a, sporocila) { SafeerIzdaje.namescena(context, a.paket) }
-    val namescenaKoda = remember(a, sporocila) { SafeerIzdaje.namescenaKoda(context, a.paket) }
+    val namescenih by SafeerIzdaje.namestitve.collectAsStateWithLifecycle()
     val vir = FDroidVir.repo(a.vir)
-    // Posodobitev samo iz istega vira: namescena z drugim podpisom (drug vir) se ne ponudi (lastnik 3. 11. 2026).
-    val istiVir = remember(a, sporocila) {
-        FDroidVir.istiPodpis(FDroidVir.podpisnikiNamescene(context, a.paket), a.podpisniki)
+    // PackageManager z ozadja (neodvisni pregled 3. 11. 2026); osvezi se po vsaki koncani namestitvi.
+    val nam by produceState<Namestitev?>(null, a, namescenih) {
+        value = withContext(Dispatchers.IO) {
+            Namestitev(
+                SafeerIzdaje.namescena(context, a.paket),
+                SafeerIzdaje.namescenaKoda(context, a.paket),
+                FDroidVir.istiPodpis(FDroidVir.podpisnikiNamescene(context, a.paket), a.podpisniki),
+                OdprtiViriPravila.posodobitev(SafeerViriNamestitev.vir(context, a.paket), a.vir)
+            )
+        }
     }
-    val potrebno = istiVir &&
-        (namescena == null || SafeerZvrsti.jePosodobitev(namescenaKoda, a.verzijaKoda, true))
+    val n = nam
+    val namescena = n?.ime
+    // Posodobitev samo iz istega vira (N2): isti podpis IN to aplikacijo je iz tega vira namestila ta trgovina.
+    val istiVir = n?.istiPodpis != false
+    val novejsa = n != null && namescena != null &&
+        SafeerZvrsti.jePosodobitev(n.koda, a.verzijaKoda, istiVir)
+    val izTegaVira = n?.posodobitev == OdprtiViriPravila.Posodobitev.PONUDI
+    val potrebno = n != null && istiVir && (namescena == null || (novejsa && izTegaVira))
     val nameBesedilo = if (namescena != null) {
         stringResource(R.string.safeer_installed_version, namescena) + "  ·  "
     } else {
@@ -456,9 +505,13 @@ private fun FDroidOkno(a: KatalogDatoteka.Aplikacija, vm: FDroidViewModel, zapri
         } else {
             null
         },
-        opomba = if (!istiVir) stringResource(R.string.safeer_other_source) else null,
+        opomba = when {
+            !istiVir -> stringResource(R.string.safeer_other_source)
+            novejsa && !izTegaVira -> stringResource(R.string.safeer_not_our_install, vir.ime, a.verzija)
+            else -> null
+        },
         stanje = sporocila[a.paket],
-        gumbi = buildList {
+        gumbi = if (n == null) emptyList() else buildList {
             add(
                 GumbOkna(glavni, potrebno) {
                     if (potrebno) {

@@ -125,4 +125,8 @@
     <string name="safeer_installing">Wird installiert …</string>
     <string name="safeer_paid_app">Kostenpflichtige App (%1$s). Käufe sind im Safeer Play Store nicht möglich, daher kann sie hier nicht installiert werden.</string>
     <string name="safeer_needs_storage">Diese App braucht zusätzliche Dateien (OBB): erlaube zuerst den Speicherzugriff.</string>
+    <string name="safeer_not_in_catalog">Diese App ist nicht mehr im Katalog.</string>
+    <string name="safeer_not_our_install">In %1$s ist die neuere Version %2$s verfügbar, aber dieser Store hat die App nicht aus %1$s installiert, daher wird sie nicht als Aktualisierung angeboten.</string>
+    <string name="safeer_not_ours_short">Nicht von diesem Store installiert</string>
+    <string name="safeer_signer_google">Signierer (laut Google Play): %1$s</string>
 </resources>

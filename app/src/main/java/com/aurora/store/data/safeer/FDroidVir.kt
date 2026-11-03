@@ -143,7 +143,11 @@ object FDroidVir {
     fun osvezi(context: Context, vir: Repo = FDROID, napredek: (Int) -> Unit = {}): Katalog =
         // N1 (neodvisni pregled 3. 11. 2026): Trgovina in Lupa imata vsaka svoj ViewModel; brez zaklepa sta
         // hkrati pisala isti katalog. En zaklep na vir, drugi pocaka in dobi ze osvezen katalog.
-        synchronized(zaklepi.getOrPut(vir.id) { Any() }) { osveziZaklenjeno(context, vir, napredek) }
+        synchronized(
+            zaklepi.getOrPut(vir.id) {
+                Any()
+            }
+        ) { osveziZaklenjeno(context, vir, napredek) }
 
     private val zaklepi = java.util.concurrent.ConcurrentHashMap<String, Any>()
 
@@ -165,7 +169,10 @@ object FDroidVir {
         // Ostanki prekinjenega prenosa (pod zaklepom jih ne pise nihce drug).
         context.filesDir.listFiles { f ->
             f.name.endsWith(".tmp") &&
-                (f.name.startsWith("${vir.datoteke}-telo") || f.name.startsWith("${vir.datoteke}-nov"))
+                (
+                    f.name.startsWith("${vir.datoteke}-telo") ||
+                        f.name.startsWith("${vir.datoteke}-nov")
+                    )
         }?.forEach { it.delete() }
         val kazalo = vnos.getJSONObject("index")
         val pricakovana = kazalo.getString("sha256").lowercase()

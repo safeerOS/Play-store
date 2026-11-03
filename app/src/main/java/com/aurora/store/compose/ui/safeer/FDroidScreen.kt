@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,9 +66,9 @@ import com.aurora.store.compose.composable.safeerMreza
 import com.aurora.store.data.safeer.FDroidVir
 import com.aurora.store.data.safeer.KatalogDatoteka
 import com.aurora.store.data.safeer.OdprtiViriPravila
-import com.aurora.store.data.safeer.SafeerViriNamestitev
 import com.aurora.store.data.safeer.SafeerIzdaje
 import com.aurora.store.data.safeer.SafeerPriljubljene
+import com.aurora.store.data.safeer.SafeerViriNamestitev
 import com.aurora.store.data.safeer.SafeerZvrsti
 import com.aurora.store.util.PackageUtil
 import kotlinx.coroutines.Dispatchers
@@ -472,7 +471,8 @@ private fun FDroidOkno(a: KatalogDatoteka.Aplikacija, vm: FDroidViewModel, zapri
     val namescena = n?.ime
     // Posodobitev samo iz istega vira (N2): isti podpis IN to aplikacijo je iz tega vira namestila ta trgovina.
     val istiVir = n?.istiPodpis != false
-    val novejsa = n != null && namescena != null &&
+    val novejsa = n != null &&
+        namescena != null &&
         SafeerZvrsti.jePosodobitev(n.koda, a.verzijaKoda, istiVir)
     val izTegaVira = n?.posodobitev == OdprtiViriPravila.Posodobitev.PONUDI
     val potrebno = n != null && istiVir && (namescena == null || (novejsa && izTegaVira))
@@ -507,21 +507,29 @@ private fun FDroidOkno(a: KatalogDatoteka.Aplikacija, vm: FDroidViewModel, zapri
         },
         opomba = when {
             !istiVir -> stringResource(R.string.safeer_other_source)
-            novejsa && !izTegaVira -> stringResource(R.string.safeer_not_our_install, vir.ime, a.verzija)
+            novejsa && !izTegaVira -> stringResource(
+                R.string.safeer_not_our_install,
+                vir.ime,
+                a.verzija
+            )
             else -> null
         },
         stanje = sporocila[a.paket],
-        gumbi = if (n == null) emptyList() else buildList {
-            add(
-                GumbOkna(glavni, potrebno) {
-                    if (potrebno) {
-                        vm.namesti(context, a)
-                    } else if (!istiVir) {
-                        zapri()
+        gumbi = if (n == null) {
+            emptyList()
+        } else {
+            buildList {
+                add(
+                    GumbOkna(glavni, potrebno) {
+                        if (potrebno) {
+                            vm.namesti(context, a)
+                        } else if (!istiVir) {
+                            zapri()
+                        }
                     }
-                }
-            )
-            if (istiVir) add(GumbOkna(zapriBesedilo, false, zapri))
+                )
+                if (istiVir) add(GumbOkna(zapriBesedilo, false, zapri))
+            }
         },
         priljubljena = SafeerZvrsti.kljuc(a.vir, a.paket) in priljubljene,
         preklopiPriljubljeno = { SafeerPriljubljene.preklopi(context, a.vir, a.paket) },

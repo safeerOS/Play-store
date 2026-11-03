@@ -91,9 +91,9 @@ import com.aurora.store.data.room.update.Update
 import com.aurora.store.data.safeer.FDroidVir
 import com.aurora.store.data.safeer.KatalogDatoteka
 import com.aurora.store.data.safeer.OdprtiViriPravila
-import com.aurora.store.data.safeer.SafeerViriNamestitev
 import com.aurora.store.data.safeer.SafeerIzdaje
 import com.aurora.store.data.safeer.SafeerPriljubljene
+import com.aurora.store.data.safeer.SafeerViriNamestitev
 import com.aurora.store.data.safeer.SafeerZvrsti
 import com.aurora.store.data.safeer.SafeerZvrsti.Skupina
 import com.aurora.store.util.PackageUtil

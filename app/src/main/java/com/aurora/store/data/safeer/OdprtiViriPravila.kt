@@ -30,9 +30,12 @@ object OdprtiViriPravila {
      * N6: isti paket v vec virih - zapisan vir namestitve, sicer vir, cigar podpis se ujema z namesceno aplikacijo,
      * sicer prvi (vrstni red virov).
      */
-    fun izberiVir(kandidati: List<String>, zapisan: String?, ujemaPodpis: (String) -> Boolean): String? =
-        kandidati.firstOrNull { it == zapisan } ?: kandidati.firstOrNull(ujemaPodpis)
-            ?: kandidati.firstOrNull()
+    fun izberiVir(
+        kandidati: List<String>,
+        zapisan: String?,
+        ujemaPodpis: (String) -> Boolean
+    ): String? = kandidati.firstOrNull { it == zapisan } ?: kandidati.firstOrNull(ujemaPodpis)
+        ?: kandidati.firstOrNull()
 }
 
 /**

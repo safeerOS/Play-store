@@ -82,7 +82,14 @@ class SafeerLupaTest {
         }
         val imena = listOf("VLC", "Reverb", "VlcFreemote")
         assertThat(
-            SafeerLupa.najboljsiPoKljucih(imena, imena.map { SafeerLupa.kljucImena(it) }, "vlc", 5) { it }
+            SafeerLupa.najboljsiPoKljucih(
+                imena,
+                imena.map {
+                    SafeerLupa.kljucImena(it)
+                },
+                "vlc",
+                5
+            ) { it }
         ).containsExactly("VLC", "VlcFreemote").inOrder()
     }
 }

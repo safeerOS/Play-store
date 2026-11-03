@@ -57,7 +57,15 @@ object SafeerLupa {
         poizvedba: String,
         najvec: Int,
         ime: (T) -> String
-    ): List<T> = najboljsiPoKljucih(seznam, seznam.map { kljucImena(ime(it)) }, poizvedba, najvec, ime)
+    ): List<T> = najboljsiPoKljucih(
+        seznam,
+        seznam.map {
+            kljucImena(ime(it))
+        },
+        poizvedba,
+        najvec,
+        ime
+    )
 
     /** Kot [najboljsi], s kljuci imen, izracunanimi enkrat na katalog ([kljuci] po vrsti kot [seznam]). */
     fun <T> najboljsiPoKljucih(

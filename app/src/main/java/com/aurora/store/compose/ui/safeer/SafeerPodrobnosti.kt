@@ -88,7 +88,11 @@ fun SafeerPodrobnostiNaprave(packageName: String, onNavigateTo: (Destination) ->
     // Po Odstrani se uporabnik vrne iz sistemskega okna: podatke preberemo znova.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { osvezi++ }
     // PackageManager in ikona z ozadja (neodvisni pregled 3. 11. 2026).
-    val prebrano by produceState<Pair<Boolean, PodatkiNaprave?>>(false to null, packageName, osvezi) {
+    val prebrano by produceState<Pair<Boolean, PodatkiNaprave?>>(
+        false to null,
+        packageName,
+        osvezi
+    ) {
         value = true to withContext(Dispatchers.IO) { podatki(context, packageName) }
     }
     if (!prebrano.first) {

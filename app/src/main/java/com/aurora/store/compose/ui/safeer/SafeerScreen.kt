@@ -223,7 +223,7 @@ internal fun SafeerKartica(
             .clip(oblika)
             .background(if (fokus) Meta.copy(alpha = 0.22f) else Color(0x28FFFFFF))
             .border(
-                BorderStroke(if (fokus) 2.dp else 1.dp, if (fokus) Meta else Color(0x33FFFFFF)),
+                BorderStroke(if (fokus) 3.dp else 1.dp, if (fokus) Meta else Color(0x33FFFFFF)),
                 oblika
             )
             .clickable(interactionSource = interakcija, indication = null, onClick = onClick)

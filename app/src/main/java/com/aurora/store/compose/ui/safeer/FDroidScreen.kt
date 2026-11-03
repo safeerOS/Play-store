@@ -329,10 +329,10 @@ internal fun FDroidPodrobnosti(a: FDroidVir.Aplikacija, vm: FDroidViewModel, zap
     AlertDialog(
         onDismissRequest = zapri,
         containerColor = Color(0xFF141C1E),
-        title = { Text(a.ime, color = Meta, fontWeight = FontWeight.Bold) },
+        title = { Text(a.ime, color = Meta, fontSize = 22.sp, fontWeight = FontWeight.Bold) },
         text = {
             Column {
-                Text(a.opis, color = Color.White, fontSize = 14.sp)
+                Text(a.opis, color = Color.White, fontSize = 15.sp)
                 Spacer(Modifier.height(8.dp))
                 val nameBesedilo = if (namescena != null) {
                     stringResource(R.string.safeer_installed_version, namescena) + "  ·  "
@@ -344,8 +344,10 @@ internal fun FDroidPodrobnosti(a: FDroidVir.Aplikacija, vm: FDroidViewModel, zap
                         stringResource(R.string.safeer_available_version, a.verzija) +
                         "  ·  ${a.velikost / (1024 * 1024)} MB",
                     color = Color(0xCCFFFFFF),
-                    fontSize = 13.sp
+                    fontSize = 14.sp
                 )
+                // Pred namestitvijo tudi paket in vir (zunanji pregled 3. 11. 2026).
+                Text("F-Droid  ·  ${a.paket}", color = Color(0xCCFFFFFF), fontSize = 14.sp)
                 sporocila[a.paket]?.let { Text(it, color = Meta, fontSize = 13.sp) }
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -388,7 +390,7 @@ internal fun Kartica(
             .clip(oblika)
             .background(if (fokus) Color(0x332DD4BF) else Color(0x28FFFFFF))
             .border(
-                BorderStroke(if (fokus) 2.dp else 1.dp, if (fokus) Meta else Color(0x22FFFFFF)),
+                BorderStroke(if (fokus) 3.dp else 1.dp, if (fokus) Meta else Color(0x22FFFFFF)),
                 oblika
             )
             .clickable(interactionSource = interakcija, indication = null, onClick = onClick)

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
@@ -124,7 +125,8 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0D1214)),
+            .background(Color(0xFF0D1214))
+            .safeDrawingPadding(),
         contentPadding = PaddingValues(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -154,9 +156,10 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
                                 tipkovnica?.hide()
                                 fokus.moveFocus(FocusDirection.Down)
                             }
-                            // OK na polju (tipkovnica skrita): spet odpre tipkovnico.
+                            // OK na praznem polju odpre tipkovnico, z besedilom isce (fokus na prvi
+                            // zadetek) - ne samo znova odpre tipkovnice (zunanji pregled 3. 11. 2026).
                             n.keyCode == KeyEvent.KEYCODE_DPAD_CENTER -> {
-                                tipkovnica?.show()
+                                if (q.isBlank()) tipkovnica?.show() else naZadetke()
                                 true
                             }
                             else -> false
@@ -199,10 +202,16 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
                     Row(Modifier.padding(horizontal = 16.dp)) {
                         SafeerKartica(
                             naslov = v.paket.ime,
+                            // Pred namestitvijo: ime, paket, razlicica, velikost (vir je naslov skupine).
                             opis = stringResource(
                                 R.string.safeer_available_version,
                                 v.paket.verzija
-                            ),
+                            ) + "  ·  " + v.paket.paket +
+                                if (v.paket.velikost > 0) {
+                                    "  ·  ${v.paket.velikost / (1024 * 1024)} MB"
+                                } else {
+                                    ""
+                                },
                             stanje = sporocila[v.paket.paket],
                             desno = desno,
                             poudarek = v.potrebno

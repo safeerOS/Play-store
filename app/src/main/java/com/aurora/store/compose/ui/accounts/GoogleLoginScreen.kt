@@ -54,6 +54,56 @@ private const val JS_PROFILE_EMAIL = """
     })();
 """
 
+/**
+ * Daljinec v prijavi Google (lastnik 3. 11. 2026). Izmerjeno na testnem telefonu s tipkami DPAD in TAB: WebView ima
+ * fokus, Chromium pa puscic ne pretvori v premik fokusa (brez prostorske navigacije) in fokus ni viden. Skript doda
+ * vidno obrobo fokusa, GOR/DOL (in LEVO/DESNO zunaj polja) premakne fokus na prejsnji/naslednji vidni element
+ * obrazca, prvo polje dobi fokus. Ne bere in ne posilja vsebine polj; OK in tipkovnica ostaneta kot v WebView.
+ */
+private const val JS_DALJINEC = """
+    (function() {
+        if (window.__safeerDaljinec) return;
+        window.__safeerDaljinec = true;
+        var slog = document.createElement('style');
+        slog.textContent = ':focus{outline:3px solid #2DD4BF !important;outline-offset:2px !important}';
+        (document.head || document.documentElement).appendChild(slog);
+        var IZBOR = 'input:not([type=hidden]),button,a[href],select,textarea,[role=button],' +
+            '[role=link],[role=checkbox],[role=radio],[tabindex]:not([tabindex="-1"])';
+        function vidni() {
+            return Array.prototype.filter.call(document.querySelectorAll(IZBOR), function(e) {
+                if (e.disabled) return false;
+                var r = e.getBoundingClientRect();
+                var s = getComputedStyle(e);
+                return r.width > 0 && r.height > 0 && s.visibility != 'hidden' && s.display != 'none';
+            });
+        }
+        function premakni(k) {
+            var l = vidni();
+            if (!l.length) return false;
+            var i = l.indexOf(document.activeElement);
+            var n = i < 0 ? 0 : i + k;
+            if (n < 0 || n >= l.length) return false;
+            l[n].focus();
+            l[n].scrollIntoView({block: 'center'});
+            return true;
+        }
+        document.addEventListener('keydown', function(e) {
+            var a = document.activeElement;
+            var vnos = a && (a.tagName == 'INPUT' || a.tagName == 'TEXTAREA');
+            var k = 0;
+            if (e.key == 'ArrowDown') k = 1;
+            else if (e.key == 'ArrowUp') k = -1;
+            else if (!vnos && e.key == 'ArrowRight') k = 1;
+            else if (!vnos && e.key == 'ArrowLeft') k = -1;
+            if (k && premakni(k)) { e.preventDefault(); e.stopPropagation(); }
+        }, true);
+        if (!document.activeElement || document.activeElement == document.body) {
+            var polje = vidni().filter(function(e) { return e.tagName == 'INPUT'; })[0];
+            if (polje) polje.focus(); else premakni(1);
+        }
+    })();
+"""
+
 @Composable
 fun GoogleLoginScreen(
     onNavigateTo: (Destination) -> Unit,
@@ -174,6 +224,7 @@ fun GoogleLoginScreen(
                         override fun onPageFinished(view: WebView, url: String) {
                             nazajVSpletu = view.canGoBack()
                             if (!view.hasFocus()) view.requestFocus(View.FOCUS_DOWN)
+                            view.evaluateJavascript(JS_DALJINEC, null)
                             val cookies = CookieManager.getInstance().getCookie(url) ?: return
                             val cookieMap = AC2DMUtil.parseCookieString(cookies)
                             val oauthToken = cookieMap[AUTH_TOKEN] ?: return

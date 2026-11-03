@@ -56,7 +56,7 @@ fun SafeerGumb(
             )
             .border(
                 BorderStroke(
-                    if (fokus) 2.dp else 1.dp,
+                    if (fokus) 3.dp else 1.dp,
                     if (fokus) SafeerMeta else Color(0x33FFFFFF)
                 ),
                 oblika

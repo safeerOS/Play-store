@@ -13,7 +13,16 @@ package com.aurora.store.data.safeer
 object SafeerZvrsti {
 
     enum class Skupina {
-        VIDEO, GLASBA, IGRE, NOVICE, KOMUNIKACIJA, IZOBRAZEVANJE, SPORT, INTERNET, VARNOST, ORODJA
+        VIDEO,
+        GLASBA,
+        IGRE,
+        NOVICE,
+        KOMUNIKACIJA,
+        IZOBRAZEVANJE,
+        SPORT,
+        INTERNET,
+        VARNOST,
+        ORODJA
     }
 
     private val PRESLIKAVA: Map<String, List<Skupina>> = buildMap {

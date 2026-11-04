@@ -140,4 +140,5 @@
     <string name="safeer_category_choose">Kategorie</string>
     <string name="safeer_source_from">Aus %1$s</string>
     <string name="safeer_source_signature_note">F-Droid und IzzyOnDroid signieren die App jeweils mit eigenem Schlüssel. Nach der Installation lässt sich die Quelle nur durch Deinstallieren wechseln.</string>
+    <string name="safeer_show_more">Mehr anzeigen (%1$d von %2$d)</string>
 </resources>

@@ -66,6 +66,7 @@ import com.aurora.store.compose.composable.safeerMreza
 import com.aurora.store.data.safeer.FDroidVir
 import com.aurora.store.data.safeer.KatalogDatoteka
 import com.aurora.store.data.safeer.OdprtiViriPravila
+import com.aurora.store.data.safeer.SafeerDom
 import com.aurora.store.data.safeer.SafeerIzdaje
 import com.aurora.store.data.safeer.SafeerPriljubljene
 import com.aurora.store.data.safeer.SafeerViriNamestitev
@@ -526,6 +527,19 @@ private fun FDroidOkno(
         else -> stringResource(R.string.safeer_latest)
     }
     val zapriBesedilo = stringResource(R.string.safeer_close)
+    // Podpisi drugih virov z ozadja: opozorilo samo, ce je podpis res drug.
+    val drugPodpis by produceState(false, a.paket, drugi) {
+        value = withContext(Dispatchers.IO) {
+            drugi.any { d ->
+                val p = try {
+                    FDroidVir.podrobnosti(context, FDroidVir.repo(d.vir), d.paket)?.podpisniki
+                } catch (_: Exception) {
+                    null
+                }
+                SafeerDom.drugPodpis(a.podpisniki, p.orEmpty())
+            }
+        }
+    }
     // Oznake iz kazala: oglasi, sledenje, neprosti deli (zunanji pregled 3. 11. 2026).
     val opozorila = a.opozorila.map { opozorilo(it) }.joinToString(", ")
     SafeerOkno(
@@ -554,7 +568,7 @@ private fun FDroidOkno(
                 else -> null
             },
             // Izbira vira (lastnik 4. 11. 2026): vsak vir podpisuje s svojim kljucem.
-            if (drugi.isNotEmpty()) stringResource(R.string.safeer_source_signature_note) else null
+            if (drugPodpis) stringResource(R.string.safeer_source_signature_note) else null
         ).joinToString("\n").ifEmpty { null },
         viri = drugi.map { d ->
             val ime = FDroidVir.repo(d.vir).ime

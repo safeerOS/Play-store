@@ -199,14 +199,9 @@ internal fun SafeerIzdajaOkno(v: SafeerViewModel.Vrstica, vm: SafeerViewModel, z
         else -> stringResource(R.string.safeer_latest)
     }
     val zapriBesedilo = stringResource(R.string.safeer_close)
+    // ImageBitmap namesto Drawable: Coil Drawable ne nalozi (neodvisni pregled 4. 11. 2026).
     val ikona by produceState<Any?>(null, p.paket) {
-        value = withContext(Dispatchers.IO) {
-            try {
-                context.packageManager.getApplicationIcon(p.paket)
-            } catch (_: Exception) {
-                R.drawable.safeer_zagon
-            }
-        }
+        value = withContext(Dispatchers.IO) { ikonaPaketa(context, p.paket) ?: znakSafeer(context) }
     }
     SafeerOkno(
         ime = p.ime,

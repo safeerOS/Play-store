@@ -140,4 +140,5 @@
     <string name="safeer_category_choose">Zvrst</string>
     <string name="safeer_source_from">Iz vira %1$s</string>
     <string name="safeer_source_signature_note">F-Droid in IzzyOnDroid aplikacijo podpišeta vsak s svojim ključem. Po namestitvi vira ni mogoče zamenjati brez odstranitve aplikacije.</string>
+    <string name="safeer_show_more">Pokaži več (%1$d od %2$d)</string>
 </resources>

@@ -80,6 +80,46 @@ object SafeerDom {
         return kandidati.firstOrNull { it == zapisan } ?: kandidati.firstOrNull(ujemaPodpis)
     }
 
+    /**
+     * Najvec kartic na zaslonu Dom naenkrat (neodvisni pregled 4. 11. 2026): filtra F-Droid in IzzyOnDroid sta
+     * prej pokazala celo kazalo (tisoce kartic), z daljincem neuporabno. Vec z gumbom »Pokazi vec«.
+     */
+    const val NA_STRAN = 60
+
+    /** Prikazani del seznama; [prikazano] raste po [NA_STRAN]. */
+    fun <T> stran(seznam: List<T>, prikazano: Int): List<T> =
+        seznam.take(prikazano.coerceAtLeast(NA_STRAN))
+
+    /** Koliko po pritisku »Pokazi vec«. */
+    fun vec(prikazano: Int): Int = prikazano.coerceAtLeast(NA_STRAN) + NA_STRAN
+
+    /** Kljuc vrstice mreze po vsebini (kljuci elementov), ne po indeksu. */
+    fun kljucVrstice(kljuci: List<String>): String = "v:" + kljuci.joinToString("|")
+
+    /** Kaj kartica pokaze: slika iz vira, ikona namescenega paketa, znak Safeer (samo nase) ali zacetnica. */
+    enum class Ikona { URL, PAKET, SAFEER, CRKA }
+
+    /**
+     * Vrstni red ikon (neodvisni pregled 4. 11. 2026): URL iz vira, ce se nalozi; sicer ikona namescenega paketa;
+     * sicer znak Safeer za nase aplikacije, za tuje zacetnica.
+     */
+    fun ikona(imaUrl: Boolean, urlNapaka: Boolean, imaPaket: Boolean, nasa: Boolean): Ikona = when {
+        imaUrl && !urlNapaka -> Ikona.URL
+        imaPaket -> Ikona.PAKET
+        nasa -> Ikona.SAFEER
+        else -> Ikona.CRKA
+    }
+
+    /**
+     * Ali ima drug vir drug podpis (opozorilo v oknu). WP28 S 4. 11. 2026: Podcini.A ima v F-Droid in IzzyOnDroid
+     * isti podpis razvijalca - tam opozorilo ne bi bilo res. Prazen seznam = ne vemo, ne opozarjamo.
+     */
+    fun drugPodpis(ta: List<String>, drug: List<String>): Boolean {
+        if (ta.isEmpty() || drug.isEmpty()) return false
+        val a = ta.map { it.lowercase() }.toSet()
+        return drug.none { it.lowercase() in a }
+    }
+
     /** Namescevalec Google Play: te aplikacije posodobi samo Google (s prijavo). */
     const val NAMESCEVALEC_GOOGLE = "com.android.vending"
 

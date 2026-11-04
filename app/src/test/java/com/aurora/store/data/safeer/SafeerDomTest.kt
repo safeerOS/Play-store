@@ -97,4 +97,44 @@ class SafeerDomTest {
         // Namescena, a podpis ne ustreza nobenemu viru (npr. iz Google Play): vira ne ugibamo.
         assertThat(SafeerDom.namescenIz(oba, true, null) { false }).isNull()
     }
+
+    @Test
+    fun vrstniRedIkon() {
+        // URL iz vira, ce se nalozi.
+        assertThat(SafeerDom.ikona(true, false, true, true)).isEqualTo(SafeerDom.Ikona.URL)
+        // URL pade: ikona namescenega paketa (prej Drawable v Coil -> napaka -> crka).
+        assertThat(SafeerDom.ikona(true, true, true, false)).isEqualTo(SafeerDom.Ikona.PAKET)
+        // Safeer aplikacija brez URL (Dom), namescena: ikona paketa.
+        assertThat(SafeerDom.ikona(false, false, true, true)).isEqualTo(SafeerDom.Ikona.PAKET)
+        assertThat(SafeerDom.ikona(false, false, false, true)).isEqualTo(SafeerDom.Ikona.SAFEER)
+        assertThat(SafeerDom.ikona(false, false, false, false)).isEqualTo(SafeerDom.Ikona.CRKA)
+        assertThat(SafeerDom.ikona(true, true, false, false)).isEqualTo(SafeerDom.Ikona.CRKA)
+    }
+
+    @Test
+    fun kljucVrsticePoVsebini() {
+        // Ista vrstica (indeks 0) z drugimi aplikacijami mora imeti drug kljuc, sicer fokus ostane na mestu.
+        assertThat(SafeerDom.kljucVrstice(listOf("fdroid:a", "fdroid:b")))
+            .isNotEqualTo(SafeerDom.kljucVrstice(listOf("izzy:c", "izzy:d")))
+        val ena = listOf("fdroid:a")
+        assertThat(SafeerDom.kljucVrstice(ena)).isEqualTo(SafeerDom.kljucVrstice(ena))
+    }
+
+    @Test
+    fun stranFiltra() {
+        val vse = (1..4500).toList()
+        // Filter vira (F-Droid ~4500 aplikacij) pokaze najprej 60, nato po 60 vec.
+        assertThat(SafeerDom.stran(vse, SafeerDom.NA_STRAN)).hasSize(60)
+        assertThat(SafeerDom.stran(vse, SafeerDom.vec(SafeerDom.NA_STRAN))).hasSize(120)
+        assertThat(SafeerDom.stran(vse, 0)).hasSize(60)
+        assertThat(SafeerDom.stran((1..10).toList(), SafeerDom.NA_STRAN)).hasSize(10)
+    }
+
+    @Test
+    fun opozoriloSamoZaDrugPodpis() {
+        assertThat(SafeerDom.drugPodpis(listOf("AA11"), listOf("bb22"))).isTrue()
+        // Isti podpis razvijalca v obeh virih (npr. Podcini.A): brez opozorila.
+        assertThat(SafeerDom.drugPodpis(listOf("AA11"), listOf("aa11"))).isFalse()
+        assertThat(SafeerDom.drugPodpis(emptyList(), listOf("bb22"))).isFalse()
+    }
 }

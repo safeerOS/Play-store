@@ -106,9 +106,6 @@ import kotlinx.coroutines.withContext
 /** Sirina stranske vrstice (dp). */
 private const val SIRINA_MENIJA = 230
 
-/** Dom: najvec aplikacij pri filtrih Nedavno posodobljene in Nove. */
-private const val NA_DOMU = 60
-
 private const val DOMOV = "domov"
 private const val POSODOBITVE = "posodobitve"
 private const val MOJE = "moje"
@@ -777,7 +774,7 @@ private fun Dom(
             }
         }
     }
-    val seznam = remember(filter, elementi) {
+    val vse = remember(filter, elementi) {
         SafeerDom.izberi(
             filter,
             elementi,
@@ -786,9 +783,14 @@ private fun Dom(
             { it.dodano },
             { it.priljubljen },
             { it.kljuc },
-            NA_DOMU
+            Int.MAX_VALUE
         )
     }
+    var prikazano by rememberSaveable(filter) { mutableIntStateOf(SafeerDom.NA_STRAN) }
+    val seznam = remember(vse, prikazano) { SafeerDom.stran(vse, prikazano) }
+    // Nov filter zacne na vrhu (WP28 S 4. 11. 2026: po »Pokazi vec« je naslednji filter ostal na dnu).
+    val drsenje = rememberLazyListState()
+    LaunchedEffect(filter) { drsenje.scrollToItem(0) }
     val filterFokus = remember { FocusRequester() }
     val prvi = remember { FocusRequester() }
     Column(Modifier.fillMaxSize()) {
@@ -830,7 +832,31 @@ private fun Dom(
             )
         }
         Box(Modifier.weight(1f)) {
-            MrezaElementov(seznam, mreza, levo, gor = filterFokus, prvi = prvi)
+            MrezaElementov(
+                seznam,
+                mreza,
+                levo,
+                gor = filterFokus,
+                prvi = prvi,
+                stanje = drsenje,
+                noga = {
+                    if (vse.size > seznam.size) {
+                        item(key = "vec") {
+                            Row(Modifier.padding(horizontal = 16.dp)) {
+                                SafeerGumb(
+                                    stringResource(
+                                        R.string.safeer_show_more,
+                                        seznam.size,
+                                        vse.size
+                                    ),
+                                    true,
+                                    Modifier.focusProperties { left = levo }
+                                ) { prikazano = SafeerDom.vec(prikazano) }
+                            }
+                        }
+                    }
+                }
+            )
         }
     }
 }

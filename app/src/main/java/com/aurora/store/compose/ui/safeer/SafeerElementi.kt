@@ -5,9 +5,9 @@
 
 package com.aurora.store.compose.ui.safeer
 
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,8 +34,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +45,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +55,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toBitmap
 import coil3.compose.AsyncImage
 import com.aurora.store.R
 import com.aurora.store.compose.composable.SafeerMeta
@@ -77,30 +83,45 @@ internal class ElementMreze(
     val odpri: () -> Unit
 )
 
-/** Oznaka: aplikacija nima ikone ne v viru ne na napravi. */
-private object ZACETNICA
+/**
+ * Ikona namescenega paketa kot ImageBitmap (z ozadja). Drawable iz PackageManagerja ne gre v Coil (neodvisni pregled
+ * 4. 11. 2026), zato ga sami pretvorimo; null, ce paket ni namescen.
+ */
+internal fun ikonaPaketa(context: Context, paket: String): ImageBitmap? = try {
+    context.packageManager.getApplicationIcon(paket).toBitmap(IKONA_PX, IKONA_PX).asImageBitmap()
+} catch (_: Exception) {
+    null
+}
+
+/** Znak Safeer (layer-list, ki ga painterResource ne zna) kot ImageBitmap. */
+internal fun znakSafeer(context: Context): ImageBitmap? = ContextCompat.getDrawable(
+    context,
+    R.drawable.safeer_zagon
+)?.toBitmap(IKONA_PX, IKONA_PX)?.asImageBitmap()
+
+private const val IKONA_PX = 128
 
 /** Kartica z ikono in imenom pod njo; fokus obroc 3 dp. */
 @Composable
 internal fun KarticaElementa(e: ElementMreze, sirina: Dp, modifier: Modifier = Modifier) {
     val context = LocalContext.current.applicationContext
-    // Vrednost vedno na novo: mreza kartice ponovno uporabi, prej je ostala ikona prejsnje aplikacije (WP28 S
-    // 4. 11. 2026: »Note Calendar« je ob menjavi filtra kazal ikono VLC).
+    // Stanje po kljucu aplikacije: mreza kartice ponovno uporabi (WP28 S 4. 11. 2026: ob menjavi filtra je ostala
+    // ikona prejsnje aplikacije).
     var napaka by remember(e.ikona, e.paket) { mutableStateOf(false) }
-    val ikona by produceState<Any?>(e.ikona, e.ikona, e.paket) {
-        value = e.ikona
-        if (e.ikona == null) {
+    val potrebna = e.ikona == null || napaka
+    val nasa = e.vir == SafeerDom.VIR_SAFEER
+    val slika by produceState<ImageBitmap?>(null, e.paket, potrebna) {
+        value = null
+        if (potrebna) {
             value = withContext(Dispatchers.IO) {
-                try {
-                    context.packageManager.getApplicationIcon(e.paket)
-                } catch (_: Exception) {
-                    // Znak Safeer samo za nase aplikacije; tuja brez ikone dobi zacetnico (WP28 S 4. 11. 2026:
-                    // »Note Calendar« iz kazala brez ikone je kazal scit Safeer).
-                    if (e.vir == SafeerDom.VIR_SAFEER) R.drawable.safeer_zagon else ZACETNICA
-                }
+                ikonaPaketa(context, e.paket)
             }
         }
     }
+    val znak by produceState<ImageBitmap?>(null, nasa) {
+        if (nasa) value = withContext(Dispatchers.IO) { znakSafeer(context) }
+    }
+    val vrsta = SafeerDom.ikona(e.ikona != null, napaka, slika != null, nasa)
     val interakcija = remember { MutableInteractionSource() }
     val fokus by interakcija.collectIsFocusedAsState()
     val oblika = RoundedCornerShape(16.dp)
@@ -128,20 +149,30 @@ internal fun KarticaElementa(e: ElementMreze, sirina: Dp, modifier: Modifier = M
                 .background(Color(0x33000000)),
             contentAlignment = Alignment.Center
         ) {
-            if (ikona == ZACETNICA || napaka) {
-                Text(
-                    e.ime.trim().take(1).uppercase(),
-                    color = Color.White,
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            } else if (ikona != null) {
-                AsyncImage(
-                    model = ikona,
+            when (vrsta) {
+                SafeerDom.Ikona.URL -> AsyncImage(
+                    model = e.ikona,
                     contentDescription = e.ime,
                     modifier = Modifier.size(sirina - 24.dp),
                     contentScale = ContentScale.Fit,
                     onError = { napaka = true }
+                )
+                SafeerDom.Ikona.PAKET, SafeerDom.Ikona.SAFEER -> {
+                    val bm = if (vrsta == SafeerDom.Ikona.PAKET) slika else znak
+                    bm?.let {
+                        Image(
+                            it,
+                            contentDescription = e.ime,
+                            modifier = Modifier.size(sirina - 24.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+                }
+                SafeerDom.Ikona.CRKA -> Text(
+                    e.ime.trim().take(1).uppercase(),
+                    color = Color.White,
+                    fontSize = 36.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
@@ -184,6 +215,7 @@ internal fun MrezaElementov(
     gor: FocusRequester? = null,
     prvi: FocusRequester? = null,
     stanje: LazyListState = rememberLazyListState(),
+    noga: LazyListScope.() -> Unit = {},
     glava: LazyListScope.() -> Unit = {}
 ) {
     val vrstice = remember(elementi, mreza.stolpci) { elementi.chunked(mreza.stolpci) }
@@ -194,7 +226,11 @@ internal fun MrezaElementov(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         glava()
-        items(vrstice.size, key = { "v$it" }) { i ->
+        // Kljuc po vsebini (neodvisni pregled 4. 11. 2026): s kljucem po indeksu sta fokus in stanje ob menjavi
+        // filtra ostala na mestu druge aplikacije.
+        items(vrstice.size, key = {
+            SafeerDom.kljucVrstice(vrstice[it].map { e -> e.kljuc })
+        }) { i ->
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -212,5 +248,6 @@ internal fun MrezaElementov(
                 }
             }
         }
+        noga()
     }
 }

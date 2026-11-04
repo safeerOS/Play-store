@@ -5,6 +5,7 @@
 
 package com.aurora.store.compose.ui.safeer
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -73,7 +75,15 @@ fun SafeerOkno(
         containerColor = Color(0xFF141C1E),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (ikona != null) {
+                if (ikona is ImageBitmap) {
+                    Image(
+                        ikona,
+                        contentDescription = null,
+                        modifier = Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)),
+                        contentScale = ContentScale.Fit
+                    )
+                    Spacer(Modifier.width(12.dp))
+                } else if (ikona != null) {
                     AsyncImage(
                         model = ikona,
                         contentDescription = null,

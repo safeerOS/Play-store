@@ -140,4 +140,5 @@
     <string name="safeer_category_choose">Categoría</string>
     <string name="safeer_source_from">Desde %1$s</string>
     <string name="safeer_source_signature_note">F-Droid e IzzyOnDroid firman la app cada uno con su propia clave. Tras instalarla, la fuente no se puede cambiar sin desinstalar la app.</string>
+    <string name="safeer_show_more">Mostrar más (%1$d de %2$d)</string>
 </resources>

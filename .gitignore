@@ -53,3 +53,9 @@ signing.properties
 
 
 .kotlin/*
+
+# Safeer 4. 11. 2026: build/, bin/ in gen/ zgoraj veljajo v vsem drevesu - datoteka v taki mapi pod app/src
+# (sredstva, viri) bi tiho izpadla iz repozitorija. Preizkus: app/src/test/.../GitIgnoreTest.kt.
+!/app/src/**/build/
+!/app/src/**/bin/
+!/app/src/**/gen/

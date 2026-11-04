@@ -10,13 +10,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,7 +44,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -63,8 +61,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -95,6 +91,7 @@ import com.aurora.store.data.safeer.FDroidVir
 import com.aurora.store.data.safeer.KatalogDatoteka
 import com.aurora.store.data.safeer.OdprtiViriPravila
 import com.aurora.store.data.safeer.SafeerDom
+import com.aurora.store.data.safeer.SafeerDom.Okno
 import com.aurora.store.data.safeer.SafeerIzdaje
 import com.aurora.store.data.safeer.SafeerPriljubljene
 import com.aurora.store.data.safeer.SafeerViriNamestitev
@@ -187,7 +184,10 @@ fun SafeerTrgovina(
         vmI.nalozi(context, vir = FDroidVir.IZZY)
         SafeerPriljubljene.nalozi(context)
     }
-    LaunchedEffect(namescenih) { vmS.nalozi(context) }
+    // Po vrnitvi (npr. iz sistemske odstranitve) znova: okno Safeer in Moje pokazeta pravo namescenost.
+    var vrnitevS by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vrnitevS++ }
+    LaunchedEffect(namescenih, vrnitevS) { vmS.nalozi(context) }
     val katalogF = (stanjeF as? FDroidViewModel.Stanje.Pripravljen)?.katalog
     val katalogI = (stanjeI as? FDroidViewModel.Stanje.Pripravljen)?.katalog
     val zdruzene by produceState(Zdruzene(), katalogF, katalogI, namescenih) {
@@ -230,6 +230,7 @@ fun SafeerTrgovina(
     val domFilter = remember { FocusRequester() }
     var kajFokus by remember { mutableStateOf(false) }
     var izbranaApl by remember { mutableStateOf<KatalogDatoteka.Povzetek?>(null) }
+    var izbranaIzPosodobitev by remember { mutableStateOf(false) }
     var izbranaSafeer by remember { mutableStateOf<String?>(null) }
     val priljubljeneVse by SafeerPriljubljene.seznam.collectAsStateWithLifecycle()
     val ozek = LocalConfiguration.current.screenWidthDp < SIRINA_PREDAL
@@ -263,8 +264,26 @@ fun SafeerTrgovina(
     val sirinaVsebine =
         LocalConfiguration.current.screenWidthDp - if (ozek) 0 else SIRINA_MENIJA + 8
     val mreza = remember(sirinaVsebine) { safeerMreza(sirinaVsebine) }
-    val odpri: (KatalogDatoteka.Povzetek) -> Unit = { izbranaApl = it }
+    val odpri: (KatalogDatoteka.Povzetek) -> Unit = {
+        izbranaIzPosodobitev = false
+        izbranaApl = it
+    }
     val odpriGoogle: (String) -> Unit = { onNavigateTo(Destination.AppDetails(it)) }
+    // Moje aplikacije: okno po viru namestitve (TV 4. 11. 2026: MovieFlix iz F-Droida je odprl Googlove podrobnosti).
+    val odpriNamesceno: (String) -> Unit = { paket ->
+        val jeSafeer = (stanjeS as? SafeerViewModel.Stanje.Seznam)?.vrstice.orEmpty()
+            .any { it.paket.paket == paket }
+        zadaj.launch {
+            val (izbira, povzetek) = withContext(Dispatchers.IO) {
+                oknoNamescene(context, paket, jeSafeer, google)
+            }
+            when (izbira.okno) {
+                Okno.SAFEER -> izbranaSafeer = paket
+                Okno.ODPRT -> povzetek?.let { odpri(it) } ?: odpriGoogle(paket)
+                Okno.GOOGLE, Okno.NAPRAVA -> odpriGoogle(paket)
+            }
+        }
+    }
 
     val meni: @Composable () -> Unit = {
         Column(
@@ -314,7 +333,10 @@ fun SafeerTrgovina(
                 }
                 izbira == POSODOBITVE -> Posodobitve(
                     vmT, vmS, stanjeS, google, googlePosodobitve, googlePrenosi, izbranaFokus,
-                    odpri = odpri,
+                    odpri = {
+                        izbranaIzPosodobitev = true
+                        izbranaApl = it
+                    },
                     prijava = { onNavigateTo(Destination.GoogleLogin()) },
                     posodobiGoogle = posodobiGoogle
                 )
@@ -323,10 +345,9 @@ fun SafeerTrgovina(
                     mreza,
                     izbranaFokus,
                     google,
-                    { onNavigateTo(Destination.GoogleLogin()) }
-                ) {
-                    onNavigateTo(Destination.AppDetails(it))
-                }
+                    { onNavigateTo(Destination.GoogleLogin()) },
+                    odpriNamesceno
+                )
                 izbira.startsWith(SKUPINA) -> {
                     val sk = Skupina.valueOf(izbira.removePrefix(SKUPINA))
                     val elementi = remember(poSkupinah, sk, priljubljeneVse, zdruzene) {
@@ -422,7 +443,8 @@ fun SafeerTrgovina(
             a,
             if (a.vir == FDroidVir.IZZY.id) vmI else vmF,
             drugi = zdruzene.viri[a.paket].orEmpty().filter { it.vir != a.vir },
-            zamenjaj = { izbranaApl = it }
+            zamenjaj = { izbranaApl = it },
+            izPosodobitev = izbranaIzPosodobitev
         ) { izbranaApl = null }
     }
     (stanjeS as? SafeerViewModel.Stanje.Seznam)?.vrstice?.firstOrNull {
@@ -430,6 +452,46 @@ fun SafeerTrgovina(
             izbranaSafeer
     }
         ?.let { v -> SafeerIzdajaOkno(v, vmS) { izbranaSafeer = null } }
+}
+
+/**
+ * Okno namescene aplikacije (SafeerDom.oknoNamescene) in povzetek za okno odprtega vira; z ozadja (disk, PackageManager).
+ * Kandidati so viri, katerih kazalo na disku paket ima - tudi ce katalog v pomnilniku se ni nalozen.
+ */
+private fun oknoNamescene(
+    context: android.content.Context,
+    paket: String,
+    jeSafeer: Boolean,
+    google: Boolean
+): Pair<SafeerDom.IzbiraOkna, KatalogDatoteka.Povzetek?> {
+    if (jeSafeer) return SafeerDom.IzbiraOkna(Okno.SAFEER) to null
+    val podrobnosti = FDroidVir.VIRI.mapNotNull { r ->
+        try {
+            FDroidVir.podrobnosti(context, r, paket)?.let { r.id to it }
+        } catch (_: Exception) {
+            null
+        }
+    }.toMap()
+    val podpisi = FDroidVir.podpisnikiNamescene(context, paket)
+    val izbira = SafeerDom.oknoNamescene(
+        false,
+        podrobnosti.keys.toList(),
+        SafeerViriNamestitev.vir(context, paket),
+        google
+    ) { v ->
+        val izKazala = podrobnosti[v]?.podpisniki
+        izKazala != null && OdprtiViriPravila.podpisPosodobitve(podpisi, izKazala)
+    }
+    val a = izbira.vir?.let { podrobnosti[it] } ?: return izbira to null
+    return izbira to KatalogDatoteka.Povzetek(
+        a.paket,
+        a.ime,
+        a.zvrsti,
+        a.ikona,
+        a.posodobljeno,
+        a.dodano,
+        izbira.vir
+    )
 }
 
 /** Odprti viri brez dvojnikov; [viri] = vsi viri paketa, ki je v obeh kazalih; [namescenIz] = vir namestitve. */
@@ -721,7 +783,6 @@ private fun imeFiltra(f: SafeerDom.Filter): String = when (f) {
  * seznamih ne pove datuma objave - to pise pri filtru. Daljinec: DOL iz filtrov na prvo kartico, GOR iz prve vrste na
  * izbrani filter, LEVO na meni.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Dom(
     filterFokus: FocusRequester,
@@ -803,22 +864,23 @@ private fun Dom(
     val prvi = remember { FocusRequester() }
     Column(Modifier.fillMaxSize()) {
         Naslov("🏠  " + stringResource(R.string.safeer_tv_home))
-        val vrhovi = remember(filtri) { mutableStateMapOf<Int, Int>() }
-        FlowRow(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        // Ena vrstica, ki se nikoli ne prelomi (TV 4. 11. 2026: FlowRow je Google Play prelomil v drugo vrsto);
+        // na ozkem zaslonu se vodoravno pomakne do filtra s fokusom. Notranji rob v drsenju: povecan gumb s
+        // fokusom ni odrezan.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             filtri.forEachIndexed { i, f ->
                 val izbranFilter = f == filter
-                var m: Modifier = Modifier.onGloballyPositioned {
-                    vrhovi[i] = it.positionInParent().y.toInt()
-                }
+                var m: Modifier = Modifier
                 if (izbranFilter) m = m.focusRequester(filterFokus)
-                // DOL na mrezo samo iz zadnje vrste filtrov (TV 4. 11. 2026: iz prve vrste je preskocil Google
-                // Play v drugi vrsti); iz prve vrste DOL po prostoru na drugo vrsto.
+                // DOL iz katerega koli filtra na prvo kartico, LEVO s prvega na meni.
                 m = m.focusProperties {
-                    if (seznam.isNotEmpty() && SafeerDom.vZadnjiVrsti(vrhovi, i)) down = prvi
+                    if (seznam.isNotEmpty()) down = prvi
                     if (i == 0) left = levo
                 }
                 SafeerGumb(imeFiltra(f), izbranFilter, m) { izbran = f.name }

@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -53,7 +54,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -68,6 +71,7 @@ import com.aurora.store.data.safeer.KatalogDatoteka
 import com.aurora.store.data.safeer.OdprtiViriPravila
 import com.aurora.store.data.safeer.SafeerDom
 import com.aurora.store.data.safeer.SafeerIzdaje
+import com.aurora.store.data.safeer.SafeerOknoGumbi
 import com.aurora.store.data.safeer.SafeerPriljubljene
 import com.aurora.store.data.safeer.SafeerViriNamestitev
 import com.aurora.store.data.safeer.SafeerZvrsti
@@ -426,6 +430,8 @@ internal fun FDroidPodrobnosti(
     vm: FDroidViewModel,
     drugi: List<KatalogDatoteka.Povzetek> = emptyList(),
     zamenjaj: (KatalogDatoteka.Povzetek) -> Unit = {},
+    /** Odprto iz »Posodobitve«: prvi fokus na Posodobi (lastnik 4. 11. 2026). */
+    izPosodobitev: Boolean = false,
     zapri: () -> Unit
 ) {
     val context = LocalContext.current.applicationContext
@@ -441,7 +447,7 @@ internal fun FDroidPodrobnosti(
         }
     }
     when (val b = a) {
-        is Branje.Ima -> FDroidOkno(b.aplikacija, vm, drugi, zamenjaj, zapri)
+        is Branje.Ima -> FDroidOkno(b.aplikacija, vm, drugi, zamenjaj, izPosodobitev, zapri)
         else -> SafeerOkno(
             ime = p.ime,
             ikona = FDroidVir.ikonaUrl(p.vir, p.ikona),
@@ -478,7 +484,9 @@ private class Namestitev(
     val ime: String?,
     val koda: Long?,
     val istiPodpis: Boolean,
-    val posodobitev: OdprtiViriPravila.Posodobitev
+    val posodobitev: OdprtiViriPravila.Posodobitev,
+    /** Ima zagonski intent (TV: leanback) - gumb Odpri samo takrat. */
+    val odpre: Boolean
 )
 
 @Composable
@@ -487,6 +495,7 @@ private fun FDroidOkno(
     vm: FDroidViewModel,
     drugi: List<KatalogDatoteka.Povzetek>,
     zamenjaj: (KatalogDatoteka.Povzetek) -> Unit,
+    izPosodobitev: Boolean,
     zapri: () -> Unit
 ) {
     val context = LocalContext.current.applicationContext
@@ -495,8 +504,11 @@ private fun FDroidOkno(
     LaunchedEffect(Unit) { SafeerPriljubljene.nalozi(context) }
     val namescenih by SafeerIzdaje.namestitve.collectAsStateWithLifecycle()
     val vir = FDroidVir.repo(a.vir)
+    // Po vrnitvi iz sistemske odstranitve stanje preberemo znova (lastnik 4. 11. 2026).
+    var vrnitev by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vrnitev++ }
     // PackageManager z ozadja (neodvisni pregled 3. 11. 2026); osvezi se po vsaki koncani namestitvi.
-    val nam by produceState<Namestitev?>(null, a, namescenih) {
+    val nam by produceState<Namestitev?>(null, a, namescenih, vrnitev) {
         value = withContext(Dispatchers.IO) {
             val ime = SafeerIzdaje.namescena(context, a.paket)
             Namestitev(
@@ -508,7 +520,8 @@ private fun FDroidOkno(
                     FDroidVir.podpisnikiNamescene(context, a.paket),
                     a.podpisniki
                 ),
-                OdprtiViriPravila.posodobitev(SafeerViriNamestitev.vir(context, a.paket), a.vir)
+                OdprtiViriPravila.posodobitev(SafeerViriNamestitev.vir(context, a.paket), a.vir),
+                ime != null && PackageUtil.getLaunchIntent(context, a.paket) != null
             )
         }
     }
@@ -526,13 +539,24 @@ private fun FDroidOkno(
     } else {
         ""
     }
-    val glavni = when {
-        !istiVir -> stringResource(R.string.safeer_close)
-        namescena == null -> stringResource(R.string.safeer_install)
-        potrebno -> stringResource(R.string.safeer_update)
-        else -> stringResource(R.string.safeer_latest)
+    // Skupni gumbi oken (lastnik 4. 11. 2026): namescena Odpri/Odstrani, Posodobi samo z novejso kodo.
+    val gumbi = if (n == null) {
+        emptyList()
+    } else {
+        gumbiOkna(
+            SafeerOknoGumbi.gumbi(
+                namescena = namescena != null,
+                posodobitev = namescena != null && potrebno,
+                mozenNamestiti = potrebno,
+                odpre = n.odpre,
+                lastna = a.paket == context.packageName,
+                izPosodobitev = izPosodobitev
+            ),
+            a.paket,
+            namesti = { vm.namesti(context, a) },
+            zapri = zapri
+        )
     }
-    val zapriBesedilo = stringResource(R.string.safeer_close)
     // Podpisi drugih virov z ozadja: opozorilo samo, ce je podpis res drug.
     val drugPodpis by produceState(false, a.paket, drugi) {
         value = withContext(Dispatchers.IO) {
@@ -581,22 +605,7 @@ private fun FDroidOkno(
             GumbOkna(stringResource(R.string.safeer_source_from, ime), false) { zamenjaj(d) }
         },
         stanje = sporocila[a.paket],
-        gumbi = if (n == null) {
-            emptyList()
-        } else {
-            buildList {
-                add(
-                    GumbOkna(glavni, potrebno) {
-                        if (potrebno) {
-                            vm.namesti(context, a)
-                        } else if (!istiVir) {
-                            zapri()
-                        }
-                    }
-                )
-                if (istiVir) add(GumbOkna(zapriBesedilo, false, zapri))
-            }
-        },
+        gumbi = gumbi,
         priljubljena = SafeerZvrsti.priljubljenaOdprta(priljubljene, a.paket),
         preklopiPriljubljeno = { SafeerPriljubljene.preklopi(context, a.paket) },
         zapri = zapri

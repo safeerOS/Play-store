@@ -14,11 +14,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.core.graphics.drawable.toBitmap
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aurora.extensions.requiresObbDir
 import com.aurora.gplayapi.data.models.App
@@ -73,14 +81,16 @@ fun SafeerGoogleOkno(
         a.fileList.requiresObbDir() &&
         !isGranted(context, PermissionType.STORAGE_MANAGER)
     // PackageManager z ozadja (neodvisni pregled 3. 11. 2026); znova po vsaki spremembi stanja (namestitev).
-    val naprava by produceState<Pair<Boolean, String>>(false to "", packageName, st) {
-        value = withContext(Dispatchers.IO) {
-            (PackageUtil.getLaunchIntent(context, packageName) != null) to
-                PackageUtil.getInstalledVersionName(context, packageName)
-        }
+    // Ime in ikona z naprave: ce Google aplikacije ne pozna (TV 4. 11. 2026, MovieFlix iz F-Droida), okno pokaze
+    // namesceno aplikacijo in ne »Nalagam« skupaj z napako.
+    var vrnitev by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vrnitev++ }
+    val naprava by produceState(PodatkiGoogleNaprave(), packageName, st, vrnitev) {
+        value = withContext(Dispatchers.IO) { podatkiNaprave(context, packageName) }
     }
-    val odpre = naprava.first
-    val dejanja = SafeerGoogle.dejanja(s, a?.isFree != false, shramba, odpre)
+    val odpre = naprava.odpre
+    val namescena = naprava.namescena
+    val dejanja = SafeerGoogle.dejanja(s, a?.isFree != false, shramba, odpre, namescena)
     val zapri: () -> Unit = { nazaj?.onBackPressed() }
 
     val besedila = mapOf(
@@ -90,7 +100,8 @@ fun SafeerGoogleOkno(
         Dejanje.ODSTRANI to stringResource(R.string.safeer_uninstall),
         Dejanje.PREKLICI to stringResource(R.string.action_cancel),
         Dejanje.DOVOLI_SHRAMBO to stringResource(R.string.safeer_allow_storage),
-        Dejanje.PONOVI to stringResource(R.string.safeer_retry)
+        Dejanje.PONOVI to stringResource(R.string.safeer_retry),
+        Dejanje.ZAPRI to stringResource(R.string.safeer_close)
     )
     val gumbi = dejanja.map { d ->
         GumbOkna(besedila.getValue(d), d == Dejanje.NAMESTI || d == Dejanje.POSODOBI) {
@@ -107,6 +118,7 @@ fun SafeerGoogleOkno(
                     Destination.PermissionRationale(setOf(PermissionType.STORAGE_MANAGER))
                 )
                 Dejanje.PONOVI -> viewModel.fetchAppDetails(packageName)
+                Dejanje.ZAPRI -> zapri()
             }
         }
     }.toMutableList()
@@ -148,14 +160,22 @@ fun SafeerGoogleOkno(
 
     Box(Modifier.fillMaxSize().background(Color(0xFF0D1214))) {
         SafeerOkno(
-            ime = a?.displayName ?: packageName,
-            ikona = a?.iconArtwork?.url,
+            ime = a?.displayName ?: naprava.ime ?: packageName,
+            ikona = a?.iconArtwork?.url ?: naprava.ikona,
             opis = a?.shortDescription.orEmpty(),
-            podatki = if (a == null) {
+            podatki = if (a == null && s == SafeerGoogle.Stanje.NAPAKA) {
+                // Napaka brez podatkov Google: samo, kar ve naprava (nikoli hkrati »Nalagam«).
+                listOfNotNull(
+                    naprava.verzija.takeIf { it.isNotBlank() }?.let {
+                        stringResource(R.string.safeer_installed_version, it)
+                    },
+                    packageName
+                )
+            } else if (a == null) {
                 listOf(stringResource(R.string.safeer_loading_details))
             } else {
                 listOfNotNull(
-                    naprava.second.takeIf { it.isNotBlank() }?.let {
+                    naprava.verzija.takeIf { it.isNotBlank() }?.let {
                         stringResource(R.string.safeer_installed_version, it)
                     },
                     // Brez »0 MB« (TV 4. 11. 2026, Yahoo Mail): velikost samo, ce jo Google pove.
@@ -178,6 +198,37 @@ fun SafeerGoogleOkno(
             zapri = zapri
         )
     }
+}
+
+/** Kar o paketu ve naprava. */
+private class PodatkiGoogleNaprave(
+    val namescena: Boolean = false,
+    val odpre: Boolean = false,
+    val verzija: String = "",
+    val ime: String? = null,
+    val ikona: ImageBitmap? = null
+)
+
+private fun podatkiNaprave(context: android.content.Context, paket: String): PodatkiGoogleNaprave {
+    if (!PackageUtil.isInstalled(context, paket)) return PodatkiGoogleNaprave()
+    val verzija = PackageUtil.getInstalledVersionName(context, paket)
+    val pm = context.packageManager
+    val info = try {
+        pm.getApplicationInfo(paket, 0)
+    } catch (_: Exception) {
+        null
+    }
+    return PodatkiGoogleNaprave(
+        namescena = true,
+        odpre = PackageUtil.getLaunchIntent(context, paket) != null,
+        verzija = verzija,
+        ime = info?.let { pm.getApplicationLabel(it).toString() },
+        ikona = try {
+            info?.let { pm.getApplicationIcon(it).toBitmap(192, 192).asImageBitmap() }
+        } catch (_: Exception) {
+            null
+        }
+    )
 }
 
 /** Velikost aplikacije Google Play; brez nicle (velikost ali vsota datotek, sicer nic). */

@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -32,7 +33,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -42,6 +45,8 @@ import com.aurora.store.compose.composable.SafeerMreza
 import com.aurora.store.compose.composable.rememberSafeerMreza
 import com.aurora.store.data.safeer.SafeerDom
 import com.aurora.store.data.safeer.SafeerIzdaje
+import com.aurora.store.data.safeer.SafeerOknoGumbi
+import com.aurora.store.util.PackageUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -193,12 +198,17 @@ internal fun SafeerIzdajaOkno(v: SafeerViewModel.Vrstica, vm: SafeerViewModel, z
     val context = LocalContext.current.applicationContext
     val sporocila by SafeerIzdaje.sporocila.collectAsStateWithLifecycle()
     val p = v.paket
-    val glavni = when {
-        v.posodobitev -> stringResource(R.string.safeer_update)
-        v.namesceno == null -> stringResource(R.string.safeer_install)
-        else -> stringResource(R.string.safeer_latest)
+    // Namescenost preberemo sami ob odprtju in po vrnitvi iz sistemske odstranitve (lastnik 4. 11. 2026), ne le
+    // iz seznama izdaj; PackageManager z ozadja.
+    var vrnitev by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vrnitev++ }
+    val naprava by produceState<Pair<String?, Boolean>?>(null, p.paket, vrnitev) {
+        value = withContext(Dispatchers.IO) {
+            val ime = SafeerIzdaje.namescena(context, p.paket)
+            ime to (ime != null && PackageUtil.getLaunchIntent(context, p.paket) != null)
+        }
     }
-    val zapriBesedilo = stringResource(R.string.safeer_close)
+    val zdaj = naprava?.let { v.copy(namesceno = it.first) }
     // ImageBitmap namesto Drawable: Coil Drawable ne nalozi (neodvisni pregled 4. 11. 2026).
     val ikona by produceState<Any?>(null, p.paket) {
         value = withContext(Dispatchers.IO) { ikonaPaketa(context, p.paket) ?: znakSafeer(context) }
@@ -208,7 +218,7 @@ internal fun SafeerIzdajaOkno(v: SafeerViewModel.Vrstica, vm: SafeerViewModel, z
         ikona = ikona,
         opis = stringResource(R.string.safeer_apps_desc),
         podatki = listOfNotNull(
-            v.namesceno?.let { stringResource(R.string.safeer_installed_version, it) },
+            zdaj?.namesceno?.let { stringResource(R.string.safeer_installed_version, it) },
             stringResource(R.string.safeer_available_version, p.verzija) +
                 if (p.velikost > 0) "  ·  ${p.velikost / (1024 * 1024)} MB" else "",
             "Safeer  ·  ${p.paket}"
@@ -217,10 +227,23 @@ internal fun SafeerIzdajaOkno(v: SafeerViewModel.Vrstica, vm: SafeerViewModel, z
         opozorilo = null,
         opomba = null,
         stanje = sporocila[p.paket],
-        gumbi = listOf(
-            GumbOkna(glavni, v.potrebno) { if (v.potrebno) vm.namesti(context, v) },
-            GumbOkna(zapriBesedilo, false, zapri)
-        ),
+        gumbi = if (zdaj == null) {
+            emptyList()
+        } else {
+            gumbiOkna(
+                SafeerOknoGumbi.gumbi(
+                    namescena = zdaj.namesceno != null,
+                    posodobitev = zdaj.posodobitev,
+                    mozenNamestiti = true,
+                    odpre = naprava?.second == true,
+                    // Trgovina sama sebe ne odstrani (je tudi med izdajami Safeer).
+                    lastna = p.paket == context.packageName
+                ),
+                p.paket,
+                namesti = { vm.namesti(context, zdaj) },
+                zapri = zapri
+            )
+        },
         priljubljena = null,
         preklopiPriljubljeno = {},
         zapri = zapri

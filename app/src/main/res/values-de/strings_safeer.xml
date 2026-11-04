@@ -40,7 +40,6 @@
     <string name="safeer_retry">Erneut versuchen</string>
     <string name="safeer_install">Installieren</string>
     <string name="safeer_update">Aktualisieren</string>
-    <string name="safeer_latest">Aktuell</string>
     <string name="safeer_close">Schließen</string>
     <string name="safeer_installed_version">Installiert: %1$s</string>
     <string name="safeer_not_installed">Nicht installiert</string>

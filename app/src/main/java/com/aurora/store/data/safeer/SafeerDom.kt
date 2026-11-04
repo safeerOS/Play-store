@@ -19,9 +19,12 @@ object SafeerDom {
     const val VIR_SAFEER = "safeer"
     const val VIR_GOOGLE = "google"
 
-    /** Filtri po vrsti; Google Play samo s prijavo. */
+    /**
+     * Filtri po vrsti; Google Play samo s prijavo. Brez filtra Safeer (lastnik 4. 11. 2026, TV: vrstica se je prelomila
+     * in Google Play je padel v drugo vrsto); Safeer aplikacije so v Nedavno, Nove, Priljubljene, iskanju in meniju.
+     */
     fun filtri(google: Boolean): List<Filter> =
-        Filter.entries.filter { it != Filter.GOOGLE || google }
+        Filter.entries.filter { it != Filter.SAFEER && (it != Filter.GOOGLE || google) }
 
     /** Vir, ki ga pokaze filter vira (null za filtre, ki niso vir). */
     fun vir(filter: Filter): String? = when (filter) {
@@ -93,13 +96,26 @@ object SafeerDom {
     /** Koliko po pritisku »Pokazi vec«. */
     fun vec(prikazano: Int): Int = prikazano.coerceAtLeast(NA_STRAN) + NA_STRAN
 
+    /** Katero okno odpre namescena aplikacija v »Moje aplikacije«. */
+    enum class Okno { SAFEER, ODPRT, GOOGLE, NAPRAVA }
+
+    data class IzbiraOkna(val okno: Okno, val vir: String? = null)
+
     /**
-     * Ali je filter [i] v zadnji vrsti filtrov ([vrhovi] = zgornji rob gumbov v FlowRow). Neznano = da, da DOL
-     * vedno pride v mrezo.
+     * Okno namescene aplikacije po viru namestitve (lastnik 4. 11. 2026, TV: MovieFlix iz F-Droida je odprl Googlove
+     * podrobnosti s »Nalagam« in napako hkrati). Safeer izdaja; odprt vir po zapisu te trgovine ali podpisu
+     * ([kandidati] = viri, ki paket imajo); Google samo s prijavo; sicer podatki z naprave (Odpri, Odstrani).
      */
-    fun vZadnjiVrsti(vrhovi: Map<Int, Int>, i: Int): Boolean {
-        val vrh = vrhovi[i] ?: return true
-        return vrh >= (vrhovi.values.maxOrNull() ?: vrh)
+    fun oknoNamescene(
+        jeSafeer: Boolean,
+        kandidati: List<String>,
+        zapisan: String?,
+        google: Boolean,
+        ujemaPodpis: (String) -> Boolean
+    ): IzbiraOkna {
+        if (jeSafeer) return IzbiraOkna(Okno.SAFEER)
+        namescenIz(kandidati, true, zapisan, ujemaPodpis)?.let { return IzbiraOkna(Okno.ODPRT, it) }
+        return IzbiraOkna(if (google) Okno.GOOGLE else Okno.NAPRAVA)
     }
 
     /** Velikost v MB za prikaz; null, ce je ni ali je 0 (Google je za nekatere aplikacije ne pove). */

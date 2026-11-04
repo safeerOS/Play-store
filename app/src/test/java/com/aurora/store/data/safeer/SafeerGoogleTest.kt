@@ -74,6 +74,40 @@ class SafeerGoogleOknoTest {
     }
 
     @Test
+    fun namescenaOdpriPrviOdstraniNikoliPrvi() {
+        // Lastnik 4. 11. 2026: Odpri je prvi (fokus), Odstrani nikoli prvi.
+        assertThat(dejanja(SafeerGoogle.Stanje.POSODOBITEV, true, false, true)).containsExactly(
+            SafeerGoogle.Dejanje.ODPRI,
+            SafeerGoogle.Dejanje.POSODOBI,
+            SafeerGoogle.Dejanje.ODSTRANI
+        ).inOrder()
+        assertThat(dejanja(SafeerGoogle.Stanje.NAMESCENA, true, false, false))
+            .containsExactly(SafeerGoogle.Dejanje.ZAPRI, SafeerGoogle.Dejanje.ODSTRANI).inOrder()
+        // Igra z OBB: namesto posodobitve najprej dostop do shrambe.
+        assertThat(dejanja(SafeerGoogle.Stanje.POSODOBITEV, true, true, true)).containsExactly(
+            SafeerGoogle.Dejanje.ODPRI,
+            SafeerGoogle.Dejanje.DOVOLI_SHRAMBO,
+            SafeerGoogle.Dejanje.ODSTRANI
+        ).inOrder()
+    }
+
+    @Test
+    fun napakaPriNamesceniOhraniOdpriInOdstrani() {
+        // TV 4. 11. 2026: aplikacija ni v Google Play - okno ni le »Poskusi znova«.
+        assertThat(
+            SafeerGoogle.dejanja(SafeerGoogle.Stanje.NAPAKA, true, false, true, namescena = true)
+        ).containsExactly(
+            SafeerGoogle.Dejanje.ODPRI,
+            SafeerGoogle.Dejanje.PONOVI,
+            SafeerGoogle.Dejanje.ODSTRANI
+        ).inOrder()
+        assertThat(
+            SafeerGoogle.dejanja(SafeerGoogle.Stanje.NAPAKA, true, false, false, namescena = true)
+                .first()
+        ).isEqualTo(SafeerGoogle.Dejanje.PONOVI)
+    }
+
+    @Test
     fun podpisIzBase64() {
         // SHA-256 iz 32 bajtov 0x01..0x20, base64 URL brez polnila.
         val b = java.util.Base64.getUrlEncoder().withoutPadding()

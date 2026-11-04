@@ -5,9 +5,13 @@
 
 package com.aurora.store.compose.ui.safeer
 
+import android.content.ActivityNotFoundException
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -29,6 +33,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -37,15 +42,60 @@ import coil3.compose.AsyncImage
 import com.aurora.store.R
 import com.aurora.store.compose.composable.SafeerGumb
 import com.aurora.store.compose.composable.SafeerMeta
+import com.aurora.store.data.installer.AppInstaller
+import com.aurora.store.data.safeer.SafeerOknoGumbi
+import com.aurora.store.util.PackageUtil
 
 /** Gumb okna aplikacije; prvi dobi fokus daljinca. */
 class GumbOkna(val besedilo: String, val poudarek: Boolean, val akcija: () -> Unit)
+
+/**
+ * Gumbi okna iz skupne logike (SafeerOknoGumbi, lastnik 4. 11. 2026) za F-Droid, IzzyOnDroid in Safeer: Odpri zazene
+ * aplikacijo (TV: leanback intent, PackageUtil.getLaunchIntent), Odstrani odpre sistemsko potrditev.
+ */
+@Composable
+fun gumbiOkna(
+    gumbi: List<SafeerOknoGumbi.Gumb>,
+    paket: String,
+    namesti: () -> Unit,
+    zapri: () -> Unit
+): List<GumbOkna> {
+    val context = LocalContext.current
+    val posodobitev = SafeerOknoGumbi.Gumb.POSODOBI in gumbi
+    val namestiB = stringResource(R.string.safeer_install)
+    val posodobiB = stringResource(R.string.safeer_update)
+    val odpriB = stringResource(R.string.safeer_open)
+    val odstraniB = stringResource(R.string.safeer_uninstall)
+    val zapriB = stringResource(R.string.safeer_close)
+    val neOdpre: () -> Unit = {
+        Toast.makeText(context, R.string.unable_to_open, Toast.LENGTH_SHORT).show()
+    }
+    return gumbi.map { g ->
+        when (g) {
+            SafeerOknoGumbi.Gumb.NAMESTI -> GumbOkna(namestiB, true, namesti)
+            SafeerOknoGumbi.Gumb.POSODOBI -> GumbOkna(posodobiB, true, namesti)
+            SafeerOknoGumbi.Gumb.ODPRI -> GumbOkna(odpriB, !posodobitev) {
+                try {
+                    val zagon = PackageUtil.getLaunchIntent(context, paket)
+                    if (zagon != null) context.startActivity(zagon) else neOdpre()
+                } catch (_: ActivityNotFoundException) {
+                    neOdpre()
+                }
+            }
+            SafeerOknoGumbi.Gumb.ODSTRANI -> GumbOkna(odstraniB, false) {
+                AppInstaller.uninstall(context, paket)
+            }
+            SafeerOknoGumbi.Gumb.ZAPRI -> GumbOkna(zapriB, false, zapri)
+        }
+    }
+}
 
 /**
  * Eno okno aplikacije za vse vire (lastnik 3. 11. 2026, 19:25: isti vmesnik s prijavo ali brez): F-Droid,
  * IzzyOnDroid in Google Play. Ikona, ime, opis, verzija, vir, paket, podpisnik, opozorila, stanje prenosa, gumbi
  * in priljubljene. Nazaj zapre okno (ne trgovine), prvi gumb ima fokus.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SafeerOkno(
     ime: String,
@@ -65,7 +115,8 @@ fun SafeerOkno(
     podpisnikOznaka: Int = R.string.safeer_signer
 ) {
     val prviGumb = remember { FocusRequester() }
-    LaunchedEffect(gumbi.size) {
+    // Fokus znova na prvi gumb, ko se gumbi spremenijo (npr. po odstranitvi: Odpri, Odstrani -> Namesti, Zapri).
+    LaunchedEffect(gumbi.map { it.besedilo }) {
         try {
             prviGumb.requestFocus()
         } catch (_: Exception) {}
@@ -111,7 +162,11 @@ fun SafeerOkno(
                 opomba?.let { Text(it, color = SafeerMeta, fontSize = 14.sp) }
                 stanje?.let { Text(it, color = SafeerMeta, fontSize = 13.sp) }
                 Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // FlowRow: na telefonu se gumbi prelomijo (Odpri, Posodobi, Odstrani ne gredo vedno v eno vrsto).
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     gumbi.forEachIndexed { i, g ->
                         SafeerGumb(
                             g.besedilo,

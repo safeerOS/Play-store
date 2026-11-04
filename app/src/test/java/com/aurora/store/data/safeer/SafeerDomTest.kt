@@ -168,13 +168,41 @@ class SafeerDomTest {
     }
 
     @Test
-    fun filtriVZadnjiVrsti() {
-        // Prva vrsta y=0 (filtri 0-5), druga y=60 (Google Play): DOL na mrezo samo iz druge.
-        val vrhovi = mapOf(0 to 0, 1 to 0, 5 to 0, 6 to 60)
-        assertThat(SafeerDom.vZadnjiVrsti(vrhovi, 0)).isFalse()
-        assertThat(SafeerDom.vZadnjiVrsti(vrhovi, 6)).isTrue()
-        assertThat(SafeerDom.vZadnjiVrsti(mapOf(0 to 0, 1 to 0), 1)).isTrue()
-        assertThat(SafeerDom.vZadnjiVrsti(emptyMap(), 3)).isTrue()
+    fun filtriBrezSafeer() {
+        // TV 4. 11. 2026: brez filtra Safeer je Google Play v isti vrstici kot Priljubljene.
+        assertThat(SafeerDom.filtri(false)).doesNotContain(Filter.SAFEER)
+        assertThat(SafeerDom.filtri(true)).doesNotContain(Filter.SAFEER)
+        assertThat(SafeerDom.filtri(true)).containsExactly(
+            Filter.PRILJUBLJENE,
+            Filter.NEDAVNO,
+            Filter.NOVE,
+            Filter.FDROID,
+            Filter.IZZY,
+            Filter.GOOGLE
+        ).inOrder()
+    }
+
+    @Test
+    fun oknoNamesceneAplikacije() {
+        val ok = SafeerDom.Okno.ODPRT
+        // MovieFlix: zapis te trgovine F-Droid -> okno F-Droid, tudi s prijavo v Google.
+        assertThat(SafeerDom.oknoNamescene(false, listOf("fdroid"), "fdroid", true) { false })
+            .isEqualTo(SafeerDom.IzbiraOkna(ok, "fdroid"))
+        // Brez zapisa: vir z ujemajocim podpisom.
+        val oba = listOf("fdroid", "izzy")
+        assertThat(SafeerDom.oknoNamescene(false, oba, null, true) { it == "izzy" })
+            .isEqualTo(SafeerDom.IzbiraOkna(ok, "izzy"))
+        // Safeer izdaja ima prednost.
+        assertThat(SafeerDom.oknoNamescene(true, listOf("fdroid"), "fdroid", true) { true }.okno)
+            .isEqualTo(SafeerDom.Okno.SAFEER)
+        // Paket je v kazalu, podpis pa drug in ni zapisa: ne ugibamo odprtega vira.
+        assertThat(SafeerDom.oknoNamescene(false, listOf("fdroid"), null, true) { false }.okno)
+            .isEqualTo(SafeerDom.Okno.GOOGLE)
+        assertThat(SafeerDom.oknoNamescene(false, listOf("fdroid"), null, false) { false }.okno)
+            .isEqualTo(SafeerDom.Okno.NAPRAVA)
+        // Zapisan vir, ki paketa nima vec v kazalu, ne velja.
+        assertThat(SafeerDom.oknoNamescene(false, emptyList(), "izzy", false) { true }.okno)
+            .isEqualTo(SafeerDom.Okno.NAPRAVA)
     }
 
     @Test

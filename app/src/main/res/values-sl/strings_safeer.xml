@@ -40,7 +40,6 @@
     <string name="safeer_retry">Poskusi znova</string>
     <string name="safeer_install">Namesti</string>
     <string name="safeer_update">Posodobi</string>
-    <string name="safeer_latest">Najnovejša</string>
     <string name="safeer_close">Zapri</string>
     <string name="safeer_installed_version">Nameščeno %1$s</string>
     <string name="safeer_not_installed">Ni nameščeno</string>

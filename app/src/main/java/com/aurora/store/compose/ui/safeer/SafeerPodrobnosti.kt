@@ -159,16 +159,16 @@ fun SafeerPodrobnostiNaprave(packageName: String, onNavigateTo: (Destination) ->
                 }
             }
             if (p != null) {
+                // Odstrani nikoli ni prvi fokus (lastnik 4. 11. 2026); brez Odpri ima fokus Prijava.
                 SafeerGumb(
                     stringResource(R.string.safeer_uninstall),
-                    false,
-                    if (!p.odpri) Modifier.focusRequester(prviGumb) else Modifier
+                    false
                 ) { AppInstaller.uninstall(context, packageName) }
             }
             SafeerGumb(
                 stringResource(R.string.safeer_sign_in_google),
                 p == null,
-                if (p == null) Modifier.focusRequester(prviGumb) else Modifier
+                if (p == null || !p.odpri) Modifier.focusRequester(prviGumb) else Modifier
             ) { onNavigateTo(Destination.GoogleLogin()) }
         }
     }

@@ -92,7 +92,7 @@ class DeepLinkConfirmActivity : FragmentActivity() {
 
     private fun forwardToAurora(target: Screen?) {
         startActivity(
-            Intent(this, ComposeActivity::class.java).apply {
+            NotranjiVstop.namera(this).apply {
                 target?.let { putExtra(Screen.PARCEL_KEY, it) }
                 // Start ComposeActivity fresh so the parcel is honoured even when Aurora is already
                 // running; without this a reused instance keeps its current screen. Mirrors the

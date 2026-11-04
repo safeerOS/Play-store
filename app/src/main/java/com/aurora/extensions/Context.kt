@@ -42,7 +42,7 @@ import androidx.core.app.ActivityOptionsCompat
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import com.aurora.Constants
-import com.aurora.store.ComposeActivity
+import com.aurora.store.NotranjiVstop
 import com.aurora.store.R
 import com.aurora.store.compose.navigation.Screen
 
@@ -176,7 +176,7 @@ fun Context.isDomainVerified(domain: String): Boolean = when {
 }
 
 fun Context.navigate(screen: Screen) {
-    val intent = Intent(this, ComposeActivity::class.java).apply {
+    val intent = NotranjiVstop.namera(this).apply {
         putExtra(Screen.PARCEL_KEY, screen)
     }
     startActivity(intent)

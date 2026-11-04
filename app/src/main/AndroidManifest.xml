@@ -107,6 +107,12 @@
             </intent-filter>
         </activity>
 
+        <!-- Safeer 4. 11. 2026: zaslon (Screen) ComposeActivity sprejme samo skozi ta neizvozen vstop (NotranjiVstop) -->
+        <activity-alias
+            android:name=".ComposeNotranjiVstop"
+            android:exported="false"
+            android:targetActivity=".ComposeActivity" />
+
         <!-- Confirmation gate for external app-listing deep links (market:// & play.google.com) -->
         <activity
             android:name=".DeepLinkConfirmActivity"

@@ -180,9 +180,13 @@ class ComposeActivity : FragmentActivity() {
 
     private fun resolveStartDestination(): Screen {
         // Parcel-based navigation (e.g. from NotificationUtil or DeepLinkConfirmActivity, which
-        // owns the external ACTION_VIEW market:// and play.google.com deep links)
-        IntentCompat.getParcelableExtra(intent, Screen.PARCEL_KEY, Screen::class.java)
-            ?.let { return it }
+        // owns the external ACTION_VIEW market:// and play.google.com deep links).
+        // Safeer 4. 11. 2026: samo skozi neizvozen NotranjiVstop - tuja aplikacija je sicer z
+        // izvozeno ComposeActivity obsla potrditveno okno DeepLinkConfirmActivity.
+        if (NotranjiVstop.zaslonDovoljen(intent.component?.className)) {
+            IntentCompat.getParcelableExtra(intent, Screen.PARCEL_KEY, Screen::class.java)
+                ?.let { return it }
+        }
 
         // SEND / SHOW_APP_INFO — getPackageName() handles both
         intent.getPackageName()?.let { return Screen.AppDetails(it) }

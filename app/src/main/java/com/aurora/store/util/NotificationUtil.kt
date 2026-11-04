@@ -16,7 +16,7 @@ import androidx.core.app.PendingIntentCompat
 import androidx.core.content.getSystemService
 import com.aurora.Constants
 import com.aurora.store.BuildConfig
-import com.aurora.store.ComposeActivity
+import com.aurora.store.NotranjiVstop
 import com.aurora.store.R
 import com.aurora.store.compose.navigation.Screen
 import com.aurora.store.data.activity.InstallActivity
@@ -595,7 +595,7 @@ object NotificationUtil {
     }
 
     private fun getContentIntentForDetails(context: Context, packageName: String): PendingIntent? {
-        val intent = Intent(context, ComposeActivity::class.java).apply {
+        val intent = NotranjiVstop.namera(context).apply {
             putExtra(Screen.PARCEL_KEY, Screen.AppDetails(packageName) as android.os.Parcelable)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         }
@@ -609,7 +609,7 @@ object NotificationUtil {
     }
 
     private fun getContentIntentForMain(context: Context, initialTab: Int): PendingIntent? {
-        val intent = Intent(context, ComposeActivity::class.java).apply {
+        val intent = NotranjiVstop.namera(context).apply {
             putExtra(Screen.PARCEL_KEY, Screen.Main(initialTab) as android.os.Parcelable)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         }

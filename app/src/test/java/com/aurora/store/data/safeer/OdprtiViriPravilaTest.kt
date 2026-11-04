@@ -74,4 +74,17 @@ class OdprtiViriPravilaTest {
         // Podpisa namescene aplikacije ni bilo mogoce prebrati: »ne vem« ni ujemanje.
         assertThat(OdprtiViriPravila.podpisPosodobitve(emptySet(), listOf("aa11"))).isFalse()
     }
+
+    @Test
+    fun oknoSamoIzIstegaVira() {
+        // Tedenski pregled 4. 11. 2026: prej je prazen nabor podpisov namescene aplikacije stel kot ujemanje.
+        val izKazala = listOf("aa11", "BB22")
+        assertThat(OdprtiViriPravila.istiVir(false, emptySet(), izKazala)).isTrue()
+        assertThat(OdprtiViriPravila.istiVir(true, setOf("bb22"), izKazala)).isTrue()
+        assertThat(OdprtiViriPravila.istiVir(true, setOf("cc33"), izKazala)).isFalse()
+        // Namescena, podpisa ni bilo mogoce prebrati: ni ujemanje.
+        assertThat(OdprtiViriPravila.istiVir(true, emptySet(), izKazala)).isFalse()
+        // Kazalo brez podpisnikov: ni ujemanje.
+        assertThat(OdprtiViriPravila.istiVir(true, setOf("aa11"), emptyList())).isFalse()
+    }
 }

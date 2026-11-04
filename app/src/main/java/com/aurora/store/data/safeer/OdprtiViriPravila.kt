@@ -64,6 +64,15 @@ object OdprtiViriPravila {
         val kazalo = izKazala.map { it.lowercase() }.toSet()
         return namescena.any { it.lowercase() in kazalo }
     }
+
+    /**
+     * Ali okno aplikacije iz odprtega vira ponudi namestitev ali posodobitev (tedenski pregled 4. 11. 2026): prej je
+     * FDroidVir.istiPodpis prazen nabor podpisov stel kot ujemanje - namescena aplikacija, katere podpisa ni bilo
+     * mogoce prebrati, je dobila posodobitev iz poljubnega vira. Nenamescena aplikacija ([jeNamescena] = false) se
+     * lahko namesti; namescena samo, ce se podpis ujema ([podpisPosodobitve], neznan podpis ni ujemanje).
+     */
+    fun istiVir(jeNamescena: Boolean, namescena: Set<String>, izKazala: List<String>): Boolean =
+        !jeNamescena || podpisPosodobitve(namescena, izKazala)
 }
 
 /**

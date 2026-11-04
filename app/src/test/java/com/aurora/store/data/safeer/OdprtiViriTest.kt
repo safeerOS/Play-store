@@ -22,12 +22,4 @@ class OdprtiViriTest {
         assertThat(FDroidVir.repo("izzy")).isEqualTo(FDroidVir.IZZY)
         assertThat(FDroidVir.repo("neznan")).isEqualTo(FDroidVir.FDROID)
     }
-
-    @Test
-    fun posodobitevSamoIzIstegaVira() {
-        val izKazala = listOf("aa11", "BB22")
-        assertThat(FDroidVir.istiPodpis(emptySet(), izKazala)).isTrue()
-        assertThat(FDroidVir.istiPodpis(setOf("bb22"), izKazala)).isTrue()
-        assertThat(FDroidVir.istiPodpis(setOf("cc33"), izKazala)).isFalse()
-    }
 }

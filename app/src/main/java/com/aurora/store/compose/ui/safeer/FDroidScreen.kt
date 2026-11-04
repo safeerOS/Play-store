@@ -498,10 +498,16 @@ private fun FDroidOkno(
     // PackageManager z ozadja (neodvisni pregled 3. 11. 2026); osvezi se po vsaki koncani namestitvi.
     val nam by produceState<Namestitev?>(null, a, namescenih) {
         value = withContext(Dispatchers.IO) {
+            val ime = SafeerIzdaje.namescena(context, a.paket)
             Namestitev(
-                SafeerIzdaje.namescena(context, a.paket),
+                ime,
                 SafeerIzdaje.namescenaKoda(context, a.paket),
-                FDroidVir.istiPodpis(FDroidVir.podpisnikiNamescene(context, a.paket), a.podpisniki),
+                // Posodobitev samo iz istega vira (lastnik 3. 11. 2026); neznan podpis namescene ni ujemanje.
+                OdprtiViriPravila.istiVir(
+                    ime != null,
+                    FDroidVir.podpisnikiNamescene(context, a.paket),
+                    a.podpisniki
+                ),
                 OdprtiViriPravila.posodobitev(SafeerViriNamestitev.vir(context, a.paket), a.vir)
             )
         }

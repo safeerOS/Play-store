@@ -93,6 +93,7 @@ import com.aurora.store.data.model.ViewState
 import com.aurora.store.data.room.update.Update
 import com.aurora.store.data.safeer.FDroidVir
 import com.aurora.store.data.safeer.KatalogDatoteka
+import com.aurora.store.data.safeer.OdprtiViriPravila
 import com.aurora.store.data.safeer.SafeerDom
 import com.aurora.store.data.safeer.SafeerIzdaje
 import com.aurora.store.data.safeer.SafeerPriljubljene
@@ -462,7 +463,7 @@ private fun zdruzi(
             SafeerViriNamestitev.vir(context, paket)
         ) { v ->
             FDroidVir.podrobnosti(context, FDroidVir.repo(v), paket)
-                ?.let { FDroidVir.istiPodpis(podpisi, it.podpisniki) } == true
+                ?.let { OdprtiViriPravila.podpisPosodobitve(podpisi, it.podpisniki) } == true
         }
         if (iz != null) namescen[paket] = iz
         val vir = SafeerDom.virKartice(kandidati, iz)

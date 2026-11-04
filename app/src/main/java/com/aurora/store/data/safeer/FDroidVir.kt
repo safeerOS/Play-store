@@ -121,7 +121,7 @@ object FDroidVir {
 
     /**
      * Posodobitve iz vira za namescene aplikacije: [namescene] = paket -> versionCode. Isti podpis preveri
-     * klicatelj ([istiPodpis]); tu samo novejsa razlicica v kazalu.
+     * klicatelj ([OdprtiViriPravila.podpisPosodobitve]); tu samo novejsa razlicica v kazalu.
      */
     fun novejse(
         context: Context,
@@ -635,11 +635,4 @@ object FDroidVir {
     } catch (_: PackageManager.NameNotFoundException) {
         emptySet()
     }
-
-    /**
-     * Posodobitev samo iz istega vira (lastnik 3. 11. 2026): ce je aplikacija namescena s podpisom, ki ga ta vir ne
-     * navaja, je iz drugega vira - namestitev bi Android zavrnil, zato je ne ponudimo. Ciste funkcije (OdprtiViriTest).
-     */
-    fun istiPodpis(namescena: Set<String>, izKazala: List<String>): Boolean = namescena.isEmpty() ||
-        namescena.any { it.lowercase() in izKazala.map { k -> k.lowercase() } }
 }

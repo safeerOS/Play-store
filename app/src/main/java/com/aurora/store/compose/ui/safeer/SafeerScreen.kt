@@ -7,26 +7,25 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -38,12 +37,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aurora.store.R
+import com.aurora.store.compose.composable.SafeerGumb
+import com.aurora.store.compose.composable.SafeerMreza
+import com.aurora.store.compose.composable.rememberSafeerMreza
+import com.aurora.store.data.safeer.SafeerDom
 import com.aurora.store.data.safeer.SafeerIzdaje
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val Meta = Color(0xFF7EDCAB)
 
@@ -117,96 +121,115 @@ class SafeerViewModel : ViewModel() {
     }
 }
 
+/**
+ * Safeer aplikacije kot kartice z ikono in imenom (lastnik 4. 11. 2026: kot v »Moje aplikacije«); OK odpre okno
+ * Safeer (verzija, velikost, vir, paket, Namesti/Posodobi). Ikona: izdaje je nimajo, zato namescena, sicer znak.
+ */
 @Composable
-fun SafeerScreen(vm: SafeerViewModel = viewModel()) {
+fun SafeerScreen(
+    vm: SafeerViewModel = viewModel(),
+    mreza: SafeerMreza = rememberSafeerMreza(),
+    levo: FocusRequester? = null
+) {
     val context = LocalContext.current.applicationContext
     val stanje by vm.stanje.collectAsStateWithLifecycle()
-    val sporocila by SafeerIzdaje.sporocila.collectAsStateWithLifecycle()
-
     // Ob odprtju in po vsaki koncani namestitvi osvezimo namescene razlicice.
     val namescenih by SafeerIzdaje.namestitve.collectAsStateWithLifecycle()
     LaunchedEffect(namescenih) { vm.nalozi(context) }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
+    var izbrana by remember { mutableStateOf<String?>(null) }
+    val vrstice = (stanje as? SafeerViewModel.Stanje.Seznam)?.vrstice.orEmpty()
+    val elementi = vrstice.map { v ->
+        ElementMreze(
+            kljuc = "safeer:" + v.paket.paket,
+            vir = SafeerDom.VIR_SAFEER,
+            ime = v.paket.ime,
+            ikona = null,
+            paket = v.paket.paket
+        ) { izbrana = v.paket.paket }
+    }
+    MrezaElementov(elementi, mreza, levo) {
         item {
-            Column(Modifier.padding(bottom = 4.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
                 Text(
                     stringResource(R.string.safeer_apps_title),
                     color = Color.White,
-                    fontSize = 20.sp,
+                    fontSize = 22.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    stringResource(R.string.safeer_apps_desc),
-                    color = Color(0xB3FFFFFF),
-                    fontSize = 13.sp
-                )
-            }
-        }
-        when (val s = stanje) {
-            is SafeerViewModel.Stanje.Nalagam -> item {
-                Text(
-                    stringResource(R.string.safeer_loading_releases),
+                    when (val s = stanje) {
+                        is SafeerViewModel.Stanje.Nalagam ->
+                            stringResource(R.string.safeer_loading_releases)
+                        is SafeerViewModel.Stanje.Napaka -> s.besedilo
+                        is SafeerViewModel.Stanje.Seznam -> if (s.vrstice.isEmpty()) {
+                            stringResource(R.string.safeer_no_releases)
+                        } else {
+                            stringResource(R.string.safeer_apps_desc)
+                        }
+                    },
                     color = Color(0xB3FFFFFF),
                     fontSize = 15.sp
                 )
             }
-            is SafeerViewModel.Stanje.Napaka -> item {
-                SafeerKartica(
-                    naslov = s.besedilo,
-                    opis = "",
-                    desno = stringResource(R.string.safeer_retry)
-                ) {
-                    vm.nalozi(context, sveze = true)
-                }
-            }
-            is SafeerViewModel.Stanje.Seznam -> {
-                if (s.vrstice.isEmpty()) {
-                    item {
-                        Text(
-                            stringResource(R.string.safeer_no_releases),
-                            color = Color(0xB3FFFFFF),
-                            fontSize = 15.sp
-                        )
+        }
+        if (stanje is SafeerViewModel.Stanje.Napaka) {
+            item {
+                Row(Modifier.padding(horizontal = 16.dp)) {
+                    SafeerGumb(stringResource(R.string.safeer_retry), true) {
+                        vm.nalozi(context, sveze = true)
                     }
-                }
-                items(s.vrstice, key = { it.paket.paket }) { v ->
-                    val namescenoBesedilo = if (v.namesceno != null) {
-                        stringResource(R.string.safeer_installed_version, v.namesceno)
-                    } else {
-                        stringResource(R.string.safeer_not_installed)
-                    }
-                    val naVoljo = stringResource(R.string.safeer_available_version, v.paket.verzija)
-                    val opis = buildString {
-                        append(namescenoBesedilo)
-                        append("  ·  ")
-                        append(naVoljo)
-                        if (v.paket.velikost >
-                            0
-                        ) {
-                            append("  ·  ${v.paket.velikost / (1024 * 1024)} MB")
-                        }
-                    }
-                    val desno = when {
-                        v.posodobitev -> stringResource(R.string.safeer_update)
-                        v.namesceno == null -> stringResource(R.string.safeer_install)
-                        else -> stringResource(R.string.safeer_latest)
-                    }
-                    SafeerKartica(
-                        naslov = v.paket.ime,
-                        opis = opis,
-                        stanje = sporocila[v.paket.paket],
-                        desno = desno,
-                        poudarek = v.potrebno
-                    ) { if (v.potrebno) vm.namesti(context, v) }
                 }
             }
         }
     }
+    vrstice.firstOrNull { it.paket.paket == izbrana }?.let { v ->
+        SafeerIzdajaOkno(v, vm) { izbrana = null }
+    }
+}
+
+/** Okno Safeer izdaje: isto okno kot pri F-Droid in Google Play. */
+@Composable
+internal fun SafeerIzdajaOkno(v: SafeerViewModel.Vrstica, vm: SafeerViewModel, zapri: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val sporocila by SafeerIzdaje.sporocila.collectAsStateWithLifecycle()
+    val p = v.paket
+    val glavni = when {
+        v.posodobitev -> stringResource(R.string.safeer_update)
+        v.namesceno == null -> stringResource(R.string.safeer_install)
+        else -> stringResource(R.string.safeer_latest)
+    }
+    val zapriBesedilo = stringResource(R.string.safeer_close)
+    val ikona by produceState<Any?>(null, p.paket) {
+        value = withContext(Dispatchers.IO) {
+            try {
+                context.packageManager.getApplicationIcon(p.paket)
+            } catch (_: Exception) {
+                R.drawable.safeer_zagon
+            }
+        }
+    }
+    SafeerOkno(
+        ime = p.ime,
+        ikona = ikona,
+        opis = stringResource(R.string.safeer_apps_desc),
+        podatki = listOfNotNull(
+            v.namesceno?.let { stringResource(R.string.safeer_installed_version, it) },
+            stringResource(R.string.safeer_available_version, p.verzija) +
+                if (p.velikost > 0) "  ·  ${p.velikost / (1024 * 1024)} MB" else "",
+            "Safeer  ·  ${p.paket}"
+        ),
+        podpisnik = null,
+        opozorilo = null,
+        opomba = null,
+        stanje = sporocila[p.paket],
+        gumbi = listOf(
+            GumbOkna(glavni, v.potrebno) { if (v.potrebno) vm.namesti(context, v) },
+            GumbOkna(zapriBesedilo, false, zapri)
+        ),
+        priljubljena = null,
+        preklopiPriljubljeno = {},
+        zapri = zapri
+    )
 }
 
 @Composable

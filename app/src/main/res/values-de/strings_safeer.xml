@@ -129,4 +129,13 @@
     <string name="safeer_not_our_install">In %1$s ist die neuere Version %2$s verfügbar, aber dieser Store hat die App nicht aus %1$s installiert, daher wird sie nicht als Aktualisierung angeboten.</string>
     <string name="safeer_not_ours_short">Nicht von diesem Store installiert</string>
     <string name="safeer_signer_google">Signierer (laut Google Play): %1$s</string>
+    <string name="safeer_filter_favourites">Favoriten</string>
+    <string name="safeer_filter_recent">Kürzlich aktualisiert</string>
+    <string name="safeer_filter_new">Neu</string>
+    <string name="safeer_dom_note_google_recent">Google Play wird berücksichtigt, wenn es ein Aktualisierungsdatum angibt.</string>
+    <string name="safeer_dom_note_google_new">Google Play gibt kein Veröffentlichungsdatum an, daher sind unter Neu nur F-Droid und IzzyOnDroid.</string>
+    <string name="safeer_google_needs_login">Apps aus Google Play erfordern eine Google-Anmeldung. Open-Source-Quellen (Safeer, F-Droid, IzzyOnDroid) funktionieren ohne.</string>
+    <string name="safeer_google_login_search">Für Apps aus Google Play anmelden</string>
+    <string name="safeer_google_updates_login">Updates aus Google Play nach der Anmeldung (Apps: %1$d)</string>
+    <string name="safeer_category_choose">Kategorie</string>
 </resources>

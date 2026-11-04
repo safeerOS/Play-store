@@ -54,7 +54,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 
 /** Zadetek Google Play v lupi Safeer (kartica kot pri odprtih virih). */
-data class GoogleZadetek(val paket: String, val ime: String, val ikona: String?)
+data class GoogleZadetek(
+    val paket: String,
+    val ime: String,
+    val ikona: String?,
+    /** Datum posodobitve, ce ga Google Play pove (SafeerDom.datumGoogle), sicer 0. */
+    val posodobljeno: Long = 0
+)
 
 /** Najvec zadetkov Google Play v lupi; vec jih pokaze »Isci v Google Play«. */
 private const val NAJVEC_GOOGLE = 21

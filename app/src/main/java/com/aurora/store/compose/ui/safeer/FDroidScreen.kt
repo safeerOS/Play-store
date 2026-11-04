@@ -22,11 +22,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -259,22 +259,52 @@ fun FDroidScreen(
                     mreza = rememberSafeerMreza(),
                     levo = null,
                     modifier = Modifier.fillMaxSize(),
-                    vrsticaZvrsti = {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            items(gumbi, key = { it.first }) { (id, oznaka) ->
-                                SafeerGumb(oznaka, zvrst == id) { zvrst = id }
-                            }
-                        }
-                    }
+                    vrsticaZvrsti = { IzbiraZvrsti(gumbi, zvrst) { zvrst = it } }
                 ) { izbrana = it }
             }
         }
     }
 
     izbrana?.let { a -> FDroidPodrobnosti(a, vm) { izbrana = null } }
+}
+
+/**
+ * Zvrst na telefonu: gumb z izbrano zvrstjo odpre navpicen seznam (lastnik 4. 11. 2026: nikjer vodoravnega
+ * brskanja).
+ */
+@Composable
+private fun IzbiraZvrsti(
+    gumbi: List<Pair<String, String>>,
+    zvrst: String,
+    izberi: (String) -> Unit
+) {
+    var odprto by remember { mutableStateOf(false) }
+    val izbrana = gumbi.firstOrNull { it.first == zvrst }?.second.orEmpty()
+    Row(Modifier.padding(horizontal = 16.dp)) {
+        SafeerGumb(stringResource(R.string.safeer_category_choose) + ": " + izbrana + "  ▾", true) {
+            odprto = true
+        }
+    }
+    if (odprto) {
+        AlertDialog(
+            onDismissRequest = { odprto = false },
+            confirmButton = {},
+            dismissButton = {
+                SafeerGumb(stringResource(R.string.action_close), false) { odprto = false }
+            },
+            title = { Text(stringResource(R.string.safeer_category_choose)) },
+            text = {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(gumbi, key = { it.first }) { (id, oznaka) ->
+                        SafeerGumb(oznaka, zvrst == id, Modifier.fillMaxWidth()) {
+                            izberi(id)
+                            odprto = false
+                        }
+                    }
+                }
+            }
+        )
+    }
 }
 
 /**

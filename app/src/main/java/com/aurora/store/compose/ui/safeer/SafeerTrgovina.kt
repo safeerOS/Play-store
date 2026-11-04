@@ -15,6 +15,8 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,9 +30,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -91,6 +91,7 @@ import com.aurora.store.data.room.update.Update
 import com.aurora.store.data.safeer.FDroidVir
 import com.aurora.store.data.safeer.KatalogDatoteka
 import com.aurora.store.data.safeer.OdprtiViriPravila
+import com.aurora.store.data.safeer.SafeerDom
 import com.aurora.store.data.safeer.SafeerIzdaje
 import com.aurora.store.data.safeer.SafeerPriljubljene
 import com.aurora.store.data.safeer.SafeerViriNamestitev
@@ -106,8 +107,8 @@ import kotlinx.coroutines.withContext
 /** Sirina stranske vrstice (dp). */
 private const val SIRINA_MENIJA = 230
 
-/** Domov: najvec aplikacij v vrstici. */
-private const val V_VRSTICI = 20
+/** Dom: najvec aplikacij pri filtrih Nedavno posodobljene in Nove. */
+private const val NA_DOMU = 60
 
 private const val DOMOV = "domov"
 private const val POSODOBITVE = "posodobitve"
@@ -115,6 +116,7 @@ private const val MOJE = "moje"
 private const val SKUPINA = "skupina:"
 private const val VIR = "vir:"
 private const val GOOGLE = "google:"
+private const val GOOGLE_PRIJAVA = "google-prijava"
 
 /** Pod to sirino (dp) je meni v predalu (telefon), sicer ob strani (tablica, TV). */
 private const val SIRINA_PREDAL = 600
@@ -215,6 +217,9 @@ fun SafeerTrgovina(
         if (google) {
             add(Postavka(GOOGLE + 0, "▶️", stringResource(R.string.safeer_tv_google_apps)))
             add(Postavka(GOOGLE + 1, "🕹️", stringResource(R.string.safeer_tv_google_games)))
+        } else {
+            // Brez prijave: postavka z razlago in gumbom za prijavo (lastnik 4. 11. 2026, 04:43).
+            add(Postavka(GOOGLE_PRIJAVA, "▶️", stringResource(R.string.safeer_source_google)))
         }
     }
     var izbira by rememberSaveable { mutableStateOf(DOMOV) }
@@ -223,6 +228,8 @@ fun SafeerTrgovina(
     var vsebinaFokus by remember { mutableStateOf(false) }
     var kajFokus by remember { mutableStateOf(false) }
     var izbranaApl by remember { mutableStateOf<KatalogDatoteka.Povzetek?>(null) }
+    var izbranaSafeer by remember { mutableStateOf<String?>(null) }
+    val priljubljeneVse by SafeerPriljubljene.seznam.collectAsStateWithLifecycle()
     val ozek = LocalConfiguration.current.screenWidthDp < SIRINA_PREDAL
     val predal = rememberDrawerState(DrawerValue.Closed)
     val zadaj = rememberCoroutineScope()
@@ -284,33 +291,53 @@ fun SafeerTrgovina(
                 .onFocusChanged { vsebinaFokus = it.hasFocus }
         ) {
             when {
-                izbira == DOMOV -> Domov(
+                izbira == DOMOV -> Dom(
                     odprte,
+                    (stanjeS as? SafeerViewModel.Stanje.Seznam)?.vrstice.orEmpty(),
                     google,
                     vmG,
+                    streamViewModel,
                     mreza,
                     izbranaFokus,
                     odpri,
                     odpriGoogle
-                )
+                ) { izbranaSafeer = it }
+                izbira == VIR + 3 -> SafeerScreen(vmS, mreza, izbranaFokus)
+                izbira == GOOGLE_PRIJAVA -> GooglePrijava(izbranaFokus) {
+                    onNavigateTo(Destination.GoogleLogin())
+                }
                 izbira == POSODOBITVE -> Posodobitve(
                     vmT, vmS, stanjeS, google, googlePosodobitve, googlePrenosi, izbranaFokus,
                     odpri = odpri,
+                    prijava = { onNavigateTo(Destination.GoogleLogin()) },
                     posodobiGoogle = posodobiGoogle
                 )
-                izbira == MOJE -> Moje(vmT, mreza, izbranaFokus) {
+                izbira == MOJE -> Moje(
+                    vmT,
+                    mreza,
+                    izbranaFokus,
+                    google,
+                    { onNavigateTo(Destination.GoogleLogin()) }
+                ) {
                     onNavigateTo(Destination.AppDetails(it))
                 }
                 izbira.startsWith(SKUPINA) -> {
-                    val s = Skupina.valueOf(izbira.removePrefix(SKUPINA))
-                    Seznam(
-                        znakSkupine(s) + "  " + imeSkupine(s),
-                        poSkupinah[s].orEmpty(),
-                        odprte.isEmpty(),
-                        mreza,
-                        izbranaFokus,
-                        odpri
-                    )
+                    val sk = Skupina.valueOf(izbira.removePrefix(SKUPINA))
+                    val elementi = remember(poSkupinah, sk, priljubljeneVse) {
+                        poSkupinah[sk].orEmpty().map { elementOdprt(it, priljubljeneVse, odpri) }
+                    }
+                    MrezaElementov(elementi, mreza, izbranaFokus) {
+                        item {
+                            Naslov(
+                                znakSkupine(sk) + "  " + imeSkupine(sk),
+                                if (odprte.isEmpty()) {
+                                    stringResource(R.string.safeer_fdroid_loading)
+                                } else {
+                                    stringResource(R.string.safeer_tv_count, elementi.size)
+                                }
+                            )
+                        }
+                    }
                 }
                 izbira.startsWith(GOOGLE) -> GoogleVsebina(
                     izbira.removePrefix(GOOGLE).toInt(),
@@ -385,6 +412,11 @@ fun SafeerTrgovina(
     izbranaApl?.let { a ->
         FDroidPodrobnosti(a, if (a.vir == FDroidVir.IZZY.id) vmI else vmF) { izbranaApl = null }
     }
+    (stanjeS as? SafeerViewModel.Stanje.Seznam)?.vrstice?.firstOrNull {
+        it.paket.paket ==
+            izbranaSafeer
+    }
+        ?.let { v -> SafeerIzdajaOkno(v, vmS) { izbranaSafeer = null } }
 }
 
 /**
@@ -478,79 +510,17 @@ private fun Naslov(besedilo: String, podnaslov: String? = null) {
     }
 }
 
-/** Vrstica kartic; prva kartica LEVO na meni. */
-@Composable
-private fun VrsticaKartic(
-    seznam: List<KatalogDatoteka.Povzetek>,
-    mreza: SafeerMreza,
-    levo: FocusRequester,
-    odpri: (KatalogDatoteka.Povzetek) -> Unit
-) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        itemsIndexed(seznam, key = { _, a -> a.vir + a.paket }) { i, a ->
-            Kartica(
-                a,
-                mreza.sirina,
-                if (i == 0) Modifier.focusProperties { left = levo } else Modifier
-            ) { odpri(a) }
-        }
-    }
-}
-
-/** Zvrst: naslov s stevilom in mreza; prvi stolpec LEVO na meni. */
-@Composable
-private fun Seznam(
-    naslov: String,
-    seznam: List<KatalogDatoteka.Povzetek>,
-    nalagam: Boolean,
-    mreza: SafeerMreza,
-    levo: FocusRequester,
-    odpri: (KatalogDatoteka.Povzetek) -> Unit
-) {
-    val vrstice = remember(seznam, mreza.stolpci) { seznam.chunked(mreza.stolpci) }
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        item {
-            Naslov(
-                naslov,
-                if (nalagam) {
-                    stringResource(R.string.safeer_fdroid_loading)
-                } else {
-                    stringResource(R.string.safeer_tv_count, seznam.size)
-                }
-            )
-        }
-        items(vrstice.size, key = { "v$it" }) { i ->
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                vrstice[i].forEachIndexed { j, a ->
-                    Kartica(
-                        a,
-                        mreza.sirina,
-                        if (j == 0) Modifier.focusProperties { left = levo } else Modifier
-                    ) { odpri(a) }
-                }
-            }
-        }
-    }
-}
-
 /** Moje aplikacije: namescene uporabnikove aplikacije; OK odpre podrobnosti. */
 @Composable
 private fun Moje(
     vmT: SafeerTvViewModel,
     mreza: SafeerMreza,
     levo: FocusRequester,
+    google: Boolean,
+    prijava: () -> Unit,
     odpri: (String) -> Unit
 ) {
+    val izGoogla by vmT.izGooglePlay.collectAsStateWithLifecycle()
     val context = LocalContext.current.applicationContext
     val seznam by vmT.moje.collectAsStateWithLifecycle()
     val namescenih by SafeerIzdaje.namestitve.collectAsStateWithLifecycle()
@@ -569,6 +539,7 @@ private fun Moje(
                 seznam?.let { stringResource(R.string.safeer_tv_count, it.size) }
             )
         }
+        if (!google && izGoogla > 0) item { PrijavaGoogle(izGoogla, levo, prijava) }
         items(vrstice.size, key = { "m$it" }) { i ->
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -648,105 +619,190 @@ private fun KarticaNaprave(
     }
 }
 
-/**
- * Domov: priljubljene uporabnika (odprti viri na napravi, Google Play iz seznama priljubljenih s prijavo),
- * nedavno posodobljene in nove v odprtih virih. Kazali F-Droid in IzzyOnDroid nimata stevila prenosov (izmerjeno
- * v index-v2 3. 11. 2026), zato razvrstitev po datumu in tako tudi pise.
- */
+private fun elementOdprt(
+    p: KatalogDatoteka.Povzetek,
+    priljubljene: Set<String>,
+    odpri: (KatalogDatoteka.Povzetek) -> Unit
+) = ElementMreze(
+    kljuc = SafeerZvrsti.kljuc(p.vir, p.paket),
+    vir = p.vir,
+    ime = p.ime,
+    ikona = FDroidVir.ikonaUrl(p.vir, p.ikona),
+    paket = p.paket,
+    posodobljeno = p.posodobljeno,
+    dodano = p.dodano,
+    priljubljen = SafeerZvrsti.kljuc(p.vir, p.paket) in priljubljene
+) { odpri(p) }
+
+private fun elementGoogle(g: GoogleZadetek, priljubljen: Boolean, odpri: (String) -> Unit) =
+    ElementMreze(
+        kljuc = SafeerZvrsti.kljuc(SafeerDom.VIR_GOOGLE, g.paket),
+        vir = SafeerDom.VIR_GOOGLE,
+        ime = g.ime,
+        ikona = g.ikona,
+        paket = g.paket,
+        posodobljeno = g.posodobljeno,
+        priljubljen = priljubljen
+    ) { odpri(g.paket) }
+
+/** Aplikacije z Googlove domace strani (vse skupine v eno navpicno mrezo, vsaka enkrat). */
 @Composable
-private fun Domov(
+private fun googleAplikacije(
+    vm: StreamViewModel,
+    vrsta: Int,
+    nalozi: Boolean
+): Pair<List<GoogleZadetek>, Boolean> {
+    val kategorija = category(vrsta)
+    val stanje by vm.liveData.observeAsState()
+    LaunchedEffect(kategorija, nalozi) {
+        if (nalozi) vm.getStreamBundle(kategorija, StreamContract.Type.HOME)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    val svezenj = ((stanje as? ViewState.Success<*>)?.data as? HomeStash)?.get(kategorija)
+    val aplikacije = remember(svezenj) {
+        svezenj?.streamClusters?.values?.flatMap { it.clusterAppList }.orEmpty()
+            .distinctBy { it.packageName }
+            .map {
+                GoogleZadetek(
+                    it.packageName,
+                    it.displayName,
+                    it.iconArtwork.url,
+                    SafeerDom.datumGoogle(it.updatedOn)
+                )
+            }
+    }
+    return aplikacije to (svezenj?.hasNext() == true)
+}
+
+@Composable
+private fun imeFiltra(f: SafeerDom.Filter): String = when (f) {
+    SafeerDom.Filter.PRILJUBLJENE -> stringResource(R.string.safeer_filter_favourites)
+    SafeerDom.Filter.NEDAVNO -> stringResource(R.string.safeer_filter_recent)
+    SafeerDom.Filter.NOVE -> stringResource(R.string.safeer_filter_new)
+    SafeerDom.Filter.SAFEER -> "Safeer"
+    SafeerDom.Filter.FDROID -> FDroidVir.FDROID.ime
+    SafeerDom.Filter.IZZY -> FDroidVir.IZZY.ime
+    SafeerDom.Filter.GOOGLE -> stringResource(R.string.safeer_source_google)
+}
+
+/**
+ * Dom (lastnik 4. 11. 2026, 04:41): ena vrstica filtrov (Priljubljene, Nedavno posodobljene, Nove, viri; Google Play
+ * samo s prijavo) in pod njo ena navpicna mreza. Kazali F-Droid in IzzyOnDroid nimata stevila prenosov, Google v
+ * seznamih ne pove datuma objave - to pise pri filtru. Daljinec: DOL iz filtrov na prvo kartico, GOR iz prve vrste na
+ * izbrani filter, LEVO na meni.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Dom(
     odprte: List<KatalogDatoteka.Povzetek>,
+    safeer: List<SafeerViewModel.Vrstica>,
     google: Boolean,
     vmG: SafeerGoogleViewModel,
+    stream: StreamViewModel,
     mreza: SafeerMreza,
     levo: FocusRequester,
     odpri: (KatalogDatoteka.Povzetek) -> Unit,
-    odpriGoogle: (String) -> Unit
+    odpriGoogle: (String) -> Unit,
+    odpriSafeer: (String) -> Unit
 ) {
     val priljubljene by SafeerPriljubljene.seznam.collectAsStateWithLifecycle()
     val googlePriljubljene by vmG.priljubljene.collectAsStateWithLifecycle()
-    val moje = remember(odprte, priljubljene) {
-        odprte.filter { SafeerZvrsti.kljuc(it.vir, it.paket) in priljubljene }
-    }
-    val mojeG = if (google) {
-        googlePriljubljene.map { GoogleZadetek(it.packageName, it.displayName, it.iconURL) }
-    } else {
-        emptyList()
-    }
-    val nedavno = remember(odprte) {
-        SafeerZvrsti.najnovejse(odprte, V_VRSTICI, { it.posodobljeno }, { it.paket })
-    }
-    val nove = remember(odprte) {
-        SafeerZvrsti.najnovejse(odprte, V_VRSTICI, { it.dodano }, { it.paket })
-    }
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        item { Naslov("🏠  " + stringResource(R.string.safeer_tv_home)) }
-        item { Naslov(stringResource(R.string.safeer_home_favourites)) }
-        if (moje.isEmpty() && mojeG.isEmpty()) {
-            item {
-                Text(
-                    stringResource(R.string.safeer_home_favourites_empty),
-                    color = Color(0xB3FFFFFF),
-                    fontSize = 15.sp,
-                    modifier = Modifier.padding(horizontal = 16.dp)
+    val (googleDom, _) = googleAplikacije(stream, 0, google)
+    var izbran by rememberSaveable { mutableStateOf<String?>(null) }
+    val filtri = SafeerDom.filtri(google)
+    val filter = izbran?.let { n -> filtri.firstOrNull { it.name == n } }
+        ?: SafeerDom.privzeti(
+            priljubljene.isNotEmpty() || (google && googlePriljubljene.isNotEmpty())
+        )
+    val elementi = remember(odprte, safeer, priljubljene, googlePriljubljene, googleDom, google) {
+        buildList {
+            odprte.forEach { add(elementOdprt(it, priljubljene, odpri)) }
+            safeer.forEach { v ->
+                add(
+                    ElementMreze(
+                        kljuc = SafeerZvrsti.kljuc(SafeerDom.VIR_SAFEER, v.paket.paket),
+                        vir = SafeerDom.VIR_SAFEER,
+                        ime = v.paket.ime,
+                        ikona = null,
+                        paket = v.paket.paket
+                    ) { odpriSafeer(v.paket.paket) }
                 )
+            }
+            if (google) {
+                val pg = googlePriljubljene.map { it.packageName }.toSet()
+                googlePriljubljene.forEach {
+                    add(
+                        elementGoogle(
+                            GoogleZadetek(it.packageName, it.displayName, it.iconURL),
+                            true,
+                            odpriGoogle
+                        )
+                    )
+                }
+                googleDom.forEach { add(elementGoogle(it, it.paket in pg, odpriGoogle)) }
             }
         }
-        if (moje.isNotEmpty()) item { VrsticaKartic(moje, mreza, levo, odpri) }
-        if (mojeG.isNotEmpty()) item { VrsticaGoogle(mojeG, mreza, levo, odpriGoogle) }
-        if (odprte.isEmpty()) {
-            item {
-                Text(
-                    stringResource(R.string.safeer_fdroid_loading),
-                    color = Color(0xB3FFFFFF),
-                    fontSize = 15.sp,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
+    }
+    val seznam = remember(filter, elementi) {
+        SafeerDom.izberi(
+            filter,
+            elementi,
+            { it.vir },
+            { it.posodobljeno },
+            { it.dodano },
+            { it.priljubljen },
+            { it.kljuc },
+            NA_DOMU
+        )
+    }
+    val filterFokus = remember { FocusRequester() }
+    val prvi = remember { FocusRequester() }
+    Column(Modifier.fillMaxSize()) {
+        Naslov("🏠  " + stringResource(R.string.safeer_tv_home))
+        FlowRow(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            filtri.forEachIndexed { i, f ->
+                val izbranFilter = f == filter
+                var m: Modifier = Modifier
+                if (izbranFilter) m = m.focusRequester(filterFokus)
+                m = m.focusProperties {
+                    if (seznam.isNotEmpty()) down = prvi
+                    if (i == 0) left = levo
+                }
+                SafeerGumb(imeFiltra(f), izbranFilter, m) { izbran = f.name }
             }
-        } else {
-            item {
-                Naslov(
-                    stringResource(R.string.safeer_home_recent),
-                    stringResource(R.string.safeer_home_note)
-                )
-            }
-            item { VrsticaKartic(nedavno, mreza, levo, odpri) }
-            item { Naslov(stringResource(R.string.safeer_home_new)) }
-            item { VrsticaKartic(nove, mreza, levo, odpri) }
+        }
+        val opomba = when {
+            filter == SafeerDom.Filter.PRILJUBLJENE && seznam.isEmpty() ->
+                stringResource(R.string.safeer_home_favourites_empty)
+            filter == SafeerDom.Filter.NEDAVNO && google ->
+                stringResource(R.string.safeer_dom_note_google_recent)
+            filter == SafeerDom.Filter.NOVE && google ->
+                stringResource(R.string.safeer_dom_note_google_new)
+            filter == SafeerDom.Filter.NEDAVNO || filter == SafeerDom.Filter.NOVE ->
+                stringResource(R.string.safeer_home_note)
+            seznam.isEmpty() -> stringResource(R.string.safeer_search_loading)
+            else -> null
+        }
+        opomba?.let {
+            Text(
+                it,
+                color = Color(0xB3FFFFFF),
+                fontSize = 15.sp,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+        }
+        Box(Modifier.weight(1f)) {
+            MrezaElementov(seznam, mreza, levo, gor = filterFokus, prvi = prvi)
         }
     }
 }
 
-/** Vrstica kartic Google Play; prva kartica LEVO na meni. */
-@Composable
-private fun VrsticaGoogle(
-    seznam: List<GoogleZadetek>,
-    mreza: SafeerMreza,
-    levo: FocusRequester,
-    odpri: (String) -> Unit
-) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        itemsIndexed(seznam, key = { _, a -> a.paket }) { i, a ->
-            GoogleKartica(
-                a,
-                mreza.sirina,
-                if (i == 0) Modifier.focusProperties { left = levo } else Modifier
-            ) { odpri(a.paket) }
-        }
-    }
-}
-
-/**
- * Google Play: aplikacije ali igre kot nase vrstice kartic (lastnik 3. 11. 2026: ne Aurorini seznami v okvirju).
- * Vrstice so skupine z Googlove domace strani; ko je zadnja vidna, se nalozijo naslednje.
- */
+/** Google Play: aplikacije ali igre kot navpicna mreza (vse skupine domace strani, vsaka aplikacija enkrat). */
 @Composable
 private fun GoogleVsebina(
     vrsta: Int,
@@ -756,51 +812,73 @@ private fun GoogleVsebina(
     levo: FocusRequester,
     odpri: (String) -> Unit
 ) {
-    val kategorija = category(vrsta)
-    val stanje by vm.liveData.observeAsState()
-    LaunchedEffect(kategorija) { vm.getStreamBundle(kategorija, StreamContract.Type.HOME) }
-
-    @Suppress("UNCHECKED_CAST")
-    val svezenj = ((stanje as? ViewState.Success<*>)?.data as? HomeStash)?.get(kategorija)
-    val skupine = svezenj?.streamClusters?.values?.filter {
-        it.clusterAppList.isNotEmpty()
-    }.orEmpty()
-    val seznam = rememberLazyListState()
-    LaunchedEffect(seznam, skupine.size) {
-        snapshotFlow { seznam.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+    val (aplikacije, imaNaprej) = googleAplikacije(vm, vrsta, true)
+    val stanje = rememberLazyListState()
+    val vrstic = (aplikacije.size + mreza.stolpci - 1) / maxOf(1, mreza.stolpci)
+    LaunchedEffect(stanje, vrstic, imaNaprej) {
+        snapshotFlow { stanje.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
             .collect { zadnja ->
-                if (skupine.isNotEmpty() &&
-                    zadnja >= skupine.size - 1 &&
-                    svezenj?.hasNext() == true
-                ) {
-                    vm.observe(kategorija, StreamContract.Type.HOME)
+                if (imaNaprej && vrstic > 0 && zadnja >= vrstic - 1) {
+                    vm.observe(category(vrsta), StreamContract.Type.HOME)
                 }
             }
     }
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        state = seznam,
-        contentPadding = PaddingValues(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+    MrezaElementov(
+        aplikacije.map { elementGoogle(it, false, odpri) },
+        mreza,
+        levo,
+        stanje = stanje
     ) {
         item {
             Naslov(
                 naslov,
-                if (skupine.isEmpty()) stringResource(R.string.safeer_search_loading) else null
+                if (aplikacije.isEmpty()) {
+                    stringResource(R.string.safeer_search_loading)
+                } else {
+                    stringResource(R.string.safeer_tv_count, aplikacije.size)
+                }
             )
         }
-        items(skupine, key = { it.id }) { s ->
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Naslov(s.clusterTitle)
-                VrsticaGoogle(
-                    s.clusterAppList.map {
-                        GoogleZadetek(it.packageName, it.displayName, it.iconArtwork.url)
-                    },
-                    mreza,
-                    levo,
-                    odpri
-                )
-            }
+    }
+}
+
+/** Ena vrstica za aplikacije iz Google Play brez seje (lastnik 4. 11. 2026, 04:43): opomba in gumb za prijavo. */
+@Composable
+private fun PrijavaGoogle(stevilo: Int, levo: FocusRequester, prijava: () -> Unit) {
+    // Opomba se prelomi, gumb ostane kratek (WP28 S 4. 11. 2026: v enem gumbu je bilo besedilo odrezano).
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            stringResource(R.string.safeer_google_updates_login, stevilo),
+            color = Color(0xCCFFFFFF),
+            fontSize = 15.sp
+        )
+        SafeerGumb(
+            stringResource(R.string.safeer_sign_in_google),
+            false,
+            Modifier.focusProperties { left = levo },
+            prijava
+        )
+    }
+}
+
+/** Google Play brez prijave: kratka razlaga in gumb (lastnik 4. 11. 2026, 04:43). */
+@Composable
+private fun GooglePrijava(levo: FocusRequester, prijava: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(vertical = 8.dp)) {
+        Naslov("▶️  " + stringResource(R.string.safeer_source_google))
+        Text(
+            stringResource(R.string.safeer_google_needs_login),
+            color = Color(0xCCFFFFFF),
+            fontSize = 16.sp,
+            modifier = Modifier.padding(16.dp)
+        )
+        Row(Modifier.padding(horizontal = 16.dp)) {
+            SafeerGumb(
+                stringResource(R.string.safeer_sign_in_google),
+                true,
+                Modifier.focusProperties { left = levo },
+                prijava
+            )
         }
     }
 }
@@ -819,9 +897,11 @@ private fun Posodobitve(
     googlePrenosi: Set<String>,
     levo: FocusRequester,
     odpri: (KatalogDatoteka.Povzetek) -> Unit,
+    prijava: () -> Unit,
     posodobiGoogle: (Update) -> Unit
 ) {
     val context = LocalContext.current.applicationContext
+    val izGoogla by vmT.izGooglePlay.collectAsStateWithLifecycle()
     val seznam by vmT.posodobitve.collectAsStateWithLifecycle()
     val sporocila by SafeerIzdaje.sporocila.collectAsStateWithLifecycle()
     val namescenih by SafeerIzdaje.namestitve.collectAsStateWithLifecycle()
@@ -858,6 +938,7 @@ private fun Posodobitve(
                 }
             )
         }
+        if (!google && izGoogla > 0) item { PrijavaGoogle(izGoogla, levo, prijava) }
         items(s.orEmpty(), key = { it.vir + it.paket }) { p ->
             Row(Modifier.padding(horizontal = 16.dp)) {
                 SafeerKartica(

@@ -103,6 +103,7 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
     var q by rememberSaveable { mutableStateOf("") }
     var zgodovina by remember { mutableStateOf(zgodovina(context)) }
     var izbrana by remember { mutableStateOf<KatalogDatoteka.Povzetek?>(null) }
+    var izbranaSafeer by remember { mutableStateOf<SafeerViewModel.Vrstica?>(null) }
     val polje = remember { FocusRequester() }
     val tipkovnica = LocalSoftwareKeyboardController.current
     val fokus = LocalFocusManager.current
@@ -160,6 +161,14 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
     val iscem =
         stanjeF is FDroidViewModel.Stanje.Nalagam || stanjeI is FDroidViewModel.Stanje.Nalagam
     val zadetkiG = if (google) googleZadetki(q) else emptyList()
+    val vrsticeS = remember(zadetkiS, mreza.stolpci) { zadetkiS.chunked(mreza.stolpci) }
+    // Brez seje in brez odprtokodnih zadetkov: ena vrstica s prijavo (lastnik 4. 11. 2026, 04:43).
+    val prijavaG = !google &&
+        q.isNotBlank() &&
+        !iscem &&
+        zadetkiS.isEmpty() &&
+        zadetkiF.isEmpty() &&
+        zadetkiI.isEmpty()
     val vrsticeG = remember(zadetkiG, mreza.stolpci) { zadetkiG.chunked(mreza.stolpci) }
 
     // Prvi zadetek dobi fokus z DOL ali OK/Isci (TV 3. 11. 2026: DOL s polja je po prostorski blizini pristal na
@@ -172,6 +181,7 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
         zadetkiI.isNotEmpty() -> "i"
         zadetkiG.isNotEmpty() -> "g"
         google -> "gv"
+        prijavaG -> "gp"
         else -> ""
     }
     fun prviModifier(skupina: String, indeks: Int): Modifier =
@@ -246,32 +256,24 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
         } else {
             if (zadetkiS.isNotEmpty()) {
                 item { Naslov(stringResource(R.string.safeer_apps_title)) }
-                itemsIndexed(zadetkiS, key = { _, v -> "s_" + v.paket.paket }) { n, v ->
-                    val desno = when {
-                        v.posodobitev -> stringResource(R.string.safeer_update)
-                        v.namesceno == null -> stringResource(R.string.safeer_install)
-                        else -> stringResource(R.string.safeer_latest)
-                    }
-                    Row(Modifier.padding(horizontal = 16.dp)) {
-                        SafeerKartica(
-                            modifier = prviModifier("s", n),
-                            naslov = v.paket.ime,
-                            // Pred namestitvijo: ime, paket, razlicica, velikost (vir je naslov skupine).
-                            opis = stringResource(
-                                R.string.safeer_available_version,
-                                v.paket.verzija
-                            ) + "  ·  " + v.paket.paket +
-                                if (v.paket.velikost > 0) {
-                                    "  ·  ${v.paket.velikost / (1024 * 1024)} MB"
-                                } else {
-                                    ""
-                                },
-                            stanje = sporocila[v.paket.paket],
-                            desno = desno,
-                            poudarek = v.potrebno
-                        ) {
-                            zgodovina = shrani(context, q)
-                            if (v.potrebno) vmS.namesti(context, v)
+                // Safeer kot ikone v mrezi, enako kot drugi viri (lastnik 4. 11. 2026, 04:41).
+                items(vrsticeS.size, key = { "s_$it" }) { i ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        vrsticeS[i].forEachIndexed { j, v ->
+                            val e = ElementMreze(
+                                kljuc = "s_" + v.paket.paket,
+                                vir = "safeer",
+                                ime = v.paket.ime,
+                                ikona = null,
+                                paket = v.paket.paket
+                            ) {
+                                zgodovina = shrani(context, q)
+                                izbranaSafeer = v
+                            }
+                            KarticaElementa(e, mreza.sirina, prviModifier("s", i + j))
                         }
                     }
                 }
@@ -350,6 +352,18 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
                         }
                     )
                 }
+                if (prijavaG) {
+                    item {
+                        SafeerGumb(
+                            stringResource(R.string.safeer_google_login_search),
+                            true,
+                            prviModifier("gp", 0).fillMaxWidth().padding(horizontal = 16.dp)
+                        ) {
+                            zgodovina = shrani(context, q)
+                            onNavigateTo(Destination.GoogleLogin())
+                        }
+                    }
+                }
             }
         }
     }
@@ -357,6 +371,7 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
     izbrana?.let { a ->
         FDroidPodrobnosti(a, if (a.vir == FDroidVir.IZZY.id) vmI else vmF) { izbrana = null }
     }
+    izbranaSafeer?.let { v -> SafeerIzdajaOkno(v, vmS) { izbranaSafeer = null } }
 }
 
 @Composable

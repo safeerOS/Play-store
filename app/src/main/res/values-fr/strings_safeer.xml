@@ -129,4 +129,13 @@
     <string name="safeer_not_our_install">Une version plus récente %2$s est disponible dans %1$s, mais cette boutique n\'a pas installé l\'application depuis %1$s ; elle n\'est donc pas proposée comme mise à jour.</string>
     <string name="safeer_not_ours_short">Non installée par cette boutique</string>
     <string name="safeer_signer_google">Signataire (selon Google Play) : %1$s</string>
+    <string name="safeer_filter_favourites">Favorites</string>
+    <string name="safeer_filter_recent">Mises à jour récemment</string>
+    <string name="safeer_filter_new">Nouvelles</string>
+    <string name="safeer_dom_note_google_recent">Google Play est pris en compte lorsqu’il indique la date de mise à jour.</string>
+    <string name="safeer_dom_note_google_new">Google Play n’indique pas la date de publication, les nouvelles ne viennent donc que de F-Droid et IzzyOnDroid.</string>
+    <string name="safeer_google_needs_login">Les applis de Google Play nécessitent une connexion Google. Les sources libres (Safeer, F-Droid, IzzyOnDroid) fonctionnent sans.</string>
+    <string name="safeer_google_login_search">Connectez-vous pour les applis de Google Play</string>
+    <string name="safeer_google_updates_login">Mises à jour de Google Play après connexion (applis : %1$d)</string>
+    <string name="safeer_category_choose">Catégorie</string>
 </resources>

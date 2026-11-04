@@ -13,6 +13,7 @@ import androidx.lifecycle.viewModelScope
 import com.aurora.store.data.safeer.FDroidVir
 import com.aurora.store.data.safeer.KatalogDatoteka
 import com.aurora.store.data.safeer.OdprtiViriPravila
+import com.aurora.store.data.safeer.SafeerDom
 import com.aurora.store.data.safeer.SafeerViriNamestitev
 import com.aurora.store.data.safeer.SafeerZvrsti
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +43,11 @@ class SafeerTvViewModel : ViewModel() {
     private val _moje = MutableStateFlow<List<Moja>?>(null)
     val moje: StateFlow<List<Moja>?> = _moje.asStateFlow()
 
+    private val _izGooglePlay = MutableStateFlow(0)
+
+    /** Aplikacije, ki jih je namestil Google Play: brez seje jih ne posodobimo, zato opomba s prijavo. */
+    val izGooglePlay: StateFlow<Int> = _izGooglePlay.asStateFlow()
+
     private val _posodobitve = MutableStateFlow<List<Posodobitev>?>(null)
     val posodobitve: StateFlow<List<Posodobitev>?> = _posodobitve.asStateFlow()
 
@@ -55,10 +61,24 @@ class SafeerTvViewModel : ViewModel() {
                     )
         }
 
+    private fun namescevalec(context: Context, paket: String): String? = try {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            context.packageManager.getInstallSourceInfo(paket).installingPackageName
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.getInstallerPackageName(paket)
+        }
+    } catch (_: Exception) {
+        null
+    }
+
     fun naloziMoje(context: Context) {
         viewModelScope.launch(Dispatchers.IO) {
             val pm = context.packageManager
-            _moje.value = namescene(context)
+            val vse = namescene(context)
+            _izGooglePlay.value =
+                SafeerDom.izGooglePlay(vse.map { namescevalec(context, it.packageName) })
+            _moje.value = vse
                 .map { Moja(it.packageName, pm.getApplicationLabel(it).toString()) }
                 .sortedBy { it.ime.lowercase() }
         }
@@ -68,6 +88,9 @@ class SafeerTvViewModel : ViewModel() {
         viewModelScope.launch(Dispatchers.IO) {
             // N1: pokvarjen katalog ali napaka PackageManagerja ne sme sesuti trgovine (prej brez try).
             try {
+                _izGooglePlay.value = SafeerDom.izGooglePlay(
+                    namescene(context).map { namescevalec(context, it.packageName) }
+                )
                 _posodobitve.value = posodobitve(context, safeer)
             } catch (e: Exception) {
                 android.util.Log.w("SafeerTrgovina", "Posodobitve: ${e.javaClass.simpleName}")

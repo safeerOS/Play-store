@@ -129,4 +129,13 @@
     <string name="safeer_not_our_install">In %1$s è disponibile la versione più recente %2$s, ma questo store non ha installato l\'app da %1$s, quindi non viene proposta come aggiornamento.</string>
     <string name="safeer_not_ours_short">Non installata da questo store</string>
     <string name="safeer_signer_google">Firmatario (secondo Google Play): %1$s</string>
+    <string name="safeer_filter_favourites">Preferite</string>
+    <string name="safeer_filter_recent">Aggiornate di recente</string>
+    <string name="safeer_filter_new">Nuove</string>
+    <string name="safeer_dom_note_google_recent">Google Play è incluso quando indica la data di aggiornamento.</string>
+    <string name="safeer_dom_note_google_new">Google Play non indica la data di pubblicazione, quindi tra le nuove ci sono solo F-Droid e IzzyOnDroid.</string>
+    <string name="safeer_google_needs_login">Le app di Google Play richiedono l’accesso con Google. Le fonti open source (Safeer, F-Droid, IzzyOnDroid) funzionano senza.</string>
+    <string name="safeer_google_login_search">Accedi per le app di Google Play</string>
+    <string name="safeer_google_updates_login">Aggiornamenti da Google Play dopo l’accesso (app: %1$d)</string>
+    <string name="safeer_category_choose">Categoria</string>
 </resources>

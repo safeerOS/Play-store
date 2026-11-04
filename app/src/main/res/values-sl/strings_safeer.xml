@@ -105,7 +105,7 @@
     <string name="safeer_grp_internet">Internet</string>
     <string name="safeer_grp_security">Varnost</string>
     <string name="safeer_grp_tools">Orodja</string>
-    <string name="safeer_tv_home">Domov</string>
+    <string name="safeer_tv_home">Dom</string>
     <string name="safeer_tv_updates">Posodobitve</string>
     <string name="safeer_tv_my_apps">Moje aplikacije</string>
     <string name="safeer_tv_google_apps">Google Play: aplikacije</string>
@@ -129,4 +129,13 @@
     <string name="safeer_not_our_install">V viru %1$s je na voljo novejša različica %2$s, vendar te aplikacije ta trgovina ni namestila iz vira %1$s, zato je ne ponudimo kot posodobitev.</string>
     <string name="safeer_not_ours_short">Ni namestila ta trgovina</string>
     <string name="safeer_signer_google">Podpisnik (po podatkih Google Play): %1$s</string>
+    <string name="safeer_filter_favourites">Priljubljene</string>
+    <string name="safeer_filter_recent">Nedavno posodobljene</string>
+    <string name="safeer_filter_new">Nove</string>
+    <string name="safeer_dom_note_google_recent">Google Play je upoštevan, kadar pove datum posodobitve.</string>
+    <string name="safeer_dom_note_google_new">Google Play ne pove datuma objave, zato so med novimi samo F-Droid in IzzyOnDroid.</string>
+    <string name="safeer_google_needs_login">Za aplikacije iz Google Play je potrebna prijava z Googlom. Odprtokodni viri (Safeer, F-Droid, IzzyOnDroid) delajo brez nje.</string>
+    <string name="safeer_google_login_search">Za aplikacije iz Google Play se prijavi</string>
+    <string name="safeer_google_updates_login">Posodobitve iz Google Play po prijavi (aplikacij: %1$d)</string>
+    <string name="safeer_category_choose">Zvrst</string>
 </resources>

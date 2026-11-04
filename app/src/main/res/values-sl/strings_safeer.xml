@@ -138,4 +138,6 @@
     <string name="safeer_google_login_search">Za aplikacije iz Google Play se prijavi</string>
     <string name="safeer_google_updates_login">Posodobitve iz Google Play po prijavi (aplikacij: %1$d)</string>
     <string name="safeer_category_choose">Zvrst</string>
+    <string name="safeer_source_from">Iz vira %1$s</string>
+    <string name="safeer_source_signature_note">F-Droid in IzzyOnDroid aplikacijo podpišeta vsak s svojim ključem. Po namestitvi vira ni mogoče zamenjati brez odstranitve aplikacije.</string>
 </resources>

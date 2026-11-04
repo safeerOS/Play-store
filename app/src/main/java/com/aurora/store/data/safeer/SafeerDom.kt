@@ -57,6 +57,29 @@ object SafeerDom {
             .sortedByDescending(posodobljeno).distinctBy(kljuc)
     }
 
+    /**
+     * Vir kartice za paket, ki je v F-Droid in IzzyOnDroid (lastnik 4. 11. 2026): v mrezi ena kartica - vir, iz
+     * katerega je aplikacija namescena, sicer F-Droid, sicer prvi.
+     */
+    fun virKartice(kandidati: List<String>, namescenIz: String?): String? =
+        namescenIz?.takeIf { it in kandidati }
+            ?: kandidati.firstOrNull { it == FDroidVir.FDROID.id }
+            ?: kandidati.firstOrNull()
+
+    /**
+     * Iz katerega vira je aplikacija namescena: zapisan vir namestitve te trgovine, sicer vir z enakim podpisom.
+     * Null, ce ni namescena ali vira ni mogoce dolociti (npr. namescena iz Google Play) - nicesar ne ugibamo.
+     */
+    fun namescenIz(
+        kandidati: List<String>,
+        jeNamescena: Boolean,
+        zapisan: String?,
+        ujemaPodpis: (String) -> Boolean
+    ): String? {
+        if (!jeNamescena) return null
+        return kandidati.firstOrNull { it == zapisan } ?: kandidati.firstOrNull(ujemaPodpis)
+    }
+
     /** Namescevalec Google Play: te aplikacije posodobi samo Google (s prijavo). */
     const val NAMESCEVALEC_GOOGLE = "com.android.vending"
 

@@ -72,6 +72,8 @@ internal class ElementMreze(
     val posodobljeno: Long = 0,
     val dodano: Long = 0,
     val priljubljen: Boolean = false,
+    /** Vir namestitve pri aplikaciji, ki je v vec virih (»F-Droid«, »IzzyOnDroid«); null = ni namescena. */
+    val oznaka: String? = null,
     val odpri: () -> Unit
 )
 
@@ -156,6 +158,17 @@ internal fun KarticaElementa(e: ElementMreze, sirina: Dp, modifier: Modifier = M
             textAlign = TextAlign.Center,
             lineHeight = 15.sp
         )
+        e.oznaka?.let {
+            Text(
+                "✓ $it",
+                modifier = Modifier.fillMaxWidth(),
+                color = SafeerMeta,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 

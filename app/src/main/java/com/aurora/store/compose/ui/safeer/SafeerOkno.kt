@@ -53,6 +53,8 @@ fun SafeerOkno(
     podpisnik: String?,
     opozorilo: String?,
     opomba: String?,
+    /** Gumbi za drug vir iste aplikacije (svoja vrstica: na telefonu trije gumbi v vrsti niso sli). */
+    viri: List<GumbOkna> = emptyList(),
     stanje: String?,
     gumbi: List<GumbOkna>,
     priljubljena: Boolean?,
@@ -115,6 +117,12 @@ fun SafeerOkno(
                             Modifier.focusRequester(prviGumb),
                             zapri
                         )
+                    }
+                }
+                if (viri.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        viri.forEach { g -> SafeerGumb(g.besedilo, g.poudarek, onClick = g.akcija) }
                     }
                 }
                 if (priljubljena != null) {

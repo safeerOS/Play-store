@@ -90,7 +90,6 @@ import com.aurora.store.data.model.ViewState
 import com.aurora.store.data.room.update.Update
 import com.aurora.store.data.safeer.FDroidVir
 import com.aurora.store.data.safeer.KatalogDatoteka
-import com.aurora.store.data.safeer.OdprtiViriPravila
 import com.aurora.store.data.safeer.SafeerDom
 import com.aurora.store.data.safeer.SafeerIzdaje
 import com.aurora.store.data.safeer.SafeerPriljubljene
@@ -190,9 +189,10 @@ fun SafeerTrgovina(
     LaunchedEffect(namescenih) { vmS.nalozi(context) }
     val katalogF = (stanjeF as? FDroidViewModel.Stanje.Pripravljen)?.katalog
     val katalogI = (stanjeI as? FDroidViewModel.Stanje.Pripravljen)?.katalog
-    val odprte by produceState(emptyList<KatalogDatoteka.Povzetek>(), katalogF, katalogI) {
+    val zdruzene by produceState(Zdruzene(), katalogF, katalogI, namescenih) {
         value = withContext(Dispatchers.IO) { zdruzi(context, katalogF, katalogI) }
     }
+    val odprte = zdruzene.aplikacije
     val poSkupinah by produceState(emptyMap<Skupina, List<KatalogDatoteka.Povzetek>>(), odprte) {
         value = withContext(Dispatchers.Default) {
             val m = LinkedHashMap<Skupina, MutableList<KatalogDatoteka.Povzetek>>()
@@ -293,6 +293,7 @@ fun SafeerTrgovina(
             when {
                 izbira == DOMOV -> Dom(
                     odprte,
+                    zdruzene.namescenIz,
                     (stanjeS as? SafeerViewModel.Stanje.Seznam)?.vrstice.orEmpty(),
                     google,
                     vmG,
@@ -323,8 +324,10 @@ fun SafeerTrgovina(
                 }
                 izbira.startsWith(SKUPINA) -> {
                     val sk = Skupina.valueOf(izbira.removePrefix(SKUPINA))
-                    val elementi = remember(poSkupinah, sk, priljubljeneVse) {
-                        poSkupinah[sk].orEmpty().map { elementOdprt(it, priljubljeneVse, odpri) }
+                    val elementi = remember(poSkupinah, sk, priljubljeneVse, zdruzene) {
+                        poSkupinah[sk].orEmpty().map {
+                            elementOdprt(it, priljubljeneVse, zdruzene.namescenIz[it.paket], odpri)
+                        }
                     }
                     MrezaElementov(elementi, mreza, izbranaFokus) {
                         item {
@@ -410,7 +413,12 @@ fun SafeerTrgovina(
     }
 
     izbranaApl?.let { a ->
-        FDroidPodrobnosti(a, if (a.vir == FDroidVir.IZZY.id) vmI else vmF) { izbranaApl = null }
+        FDroidPodrobnosti(
+            a,
+            if (a.vir == FDroidVir.IZZY.id) vmI else vmF,
+            drugi = zdruzene.viri[a.paket].orEmpty().filter { it.vir != a.vir },
+            zamenjaj = { izbranaApl = it }
+        ) { izbranaApl = null }
     }
     (stanjeS as? SafeerViewModel.Stanje.Seznam)?.vrstice?.firstOrNull {
         it.paket.paket ==
@@ -419,30 +427,44 @@ fun SafeerTrgovina(
         ?.let { v -> SafeerIzdajaOkno(v, vmS) { izbranaSafeer = null } }
 }
 
+/** Odprti viri brez dvojnikov; [viri] = vsi viri paketa, ki je v obeh kazalih; [namescenIz] = vir namestitve. */
+private class Zdruzene(
+    val aplikacije: List<KatalogDatoteka.Povzetek> = emptyList(),
+    val viri: Map<String, List<KatalogDatoteka.Povzetek>> = emptyMap(),
+    val namescenIz: Map<String, String> = emptyMap()
+)
+
 /**
- * N6 (neodvisni pregled 3. 11. 2026): isti paket v F-Droid in IzzyOnDroid se pokaze enkrat, iz vira, iz katerega
- * ga je namestila ta trgovina, sicer iz vira, cigar podpis se ujema z namesceno aplikacijo (prej vedno F-Droid).
+ * Isti paket v F-Droid in IzzyOnDroid je v mrezi ena kartica (lastnik 4. 11. 2026): iz vira, iz katerega je
+ * namescen (zapis te trgovine ali podpis), sicer F-Droid. Drug vir se izbere v oknu aplikacije (N6).
  */
 private fun zdruzi(
     context: android.content.Context,
     katalogF: FDroidVir.Katalog?,
     katalogI: FDroidVir.Katalog?
-): List<KatalogDatoteka.Povzetek> {
+): Zdruzene {
     val vse = katalogF?.aplikacije.orEmpty() + katalogI?.aplikacije.orEmpty()
-    return vse.groupBy { it.paket }.values.map { skupina ->
+    val viri = HashMap<String, List<KatalogDatoteka.Povzetek>>()
+    val namescen = HashMap<String, String>()
+    val aplikacije = vse.groupBy { it.paket }.values.map { skupina ->
         if (skupina.size == 1) return@map skupina[0]
         val paket = skupina[0].paket
+        viri[paket] = skupina
+        val kandidati = skupina.map { it.vir }
         val podpisi = FDroidVir.podpisnikiNamescene(context, paket)
-        val vir = OdprtiViriPravila.izberiVir(
-            skupina.map { it.vir },
+        val iz = SafeerDom.namescenIz(
+            kandidati,
+            podpisi.isNotEmpty(),
             SafeerViriNamestitev.vir(context, paket)
         ) { v ->
-            podpisi.isNotEmpty() &&
-                FDroidVir.podrobnosti(context, FDroidVir.repo(v), paket)
-                    ?.let { FDroidVir.istiPodpis(podpisi, it.podpisniki) } == true
+            FDroidVir.podrobnosti(context, FDroidVir.repo(v), paket)
+                ?.let { FDroidVir.istiPodpis(podpisi, it.podpisniki) } == true
         }
+        if (iz != null) namescen[paket] = iz
+        val vir = SafeerDom.virKartice(kandidati, iz)
         skupina.firstOrNull { it.vir == vir } ?: skupina[0]
     }.sortedByDescending { it.posodobljeno }
+    return Zdruzene(aplikacije, viri, namescen)
 }
 
 /** Postavka menija: izbrana ima polnilo in robni pas levo, fokus obroc 3 dp (vidno z dveh metrov). */
@@ -622,6 +644,7 @@ private fun KarticaNaprave(
 private fun elementOdprt(
     p: KatalogDatoteka.Povzetek,
     priljubljene: Set<String>,
+    namescenIz: String?,
     odpri: (KatalogDatoteka.Povzetek) -> Unit
 ) = ElementMreze(
     kljuc = SafeerZvrsti.kljuc(p.vir, p.paket),
@@ -631,7 +654,8 @@ private fun elementOdprt(
     paket = p.paket,
     posodobljeno = p.posodobljeno,
     dodano = p.dodano,
-    priljubljen = SafeerZvrsti.kljuc(p.vir, p.paket) in priljubljene
+    priljubljen = SafeerZvrsti.kljuc(p.vir, p.paket) in priljubljene,
+    oznaka = namescenIz?.let { FDroidVir.repo(it).ime }
 ) { odpri(p) }
 
 private fun elementGoogle(g: GoogleZadetek, priljubljen: Boolean, odpri: (String) -> Unit) =
@@ -696,6 +720,7 @@ private fun imeFiltra(f: SafeerDom.Filter): String = when (f) {
 @Composable
 private fun Dom(
     odprte: List<KatalogDatoteka.Povzetek>,
+    namescenIz: Map<String, String>,
     safeer: List<SafeerViewModel.Vrstica>,
     google: Boolean,
     vmG: SafeerGoogleViewModel,
@@ -715,9 +740,17 @@ private fun Dom(
         ?: SafeerDom.privzeti(
             priljubljene.isNotEmpty() || (google && googlePriljubljene.isNotEmpty())
         )
-    val elementi = remember(odprte, safeer, priljubljene, googlePriljubljene, googleDom, google) {
+    val elementi = remember(
+        odprte,
+        namescenIz,
+        safeer,
+        priljubljene,
+        googlePriljubljene,
+        googleDom,
+        google
+    ) {
         buildList {
-            odprte.forEach { add(elementOdprt(it, priljubljene, odpri)) }
+            odprte.forEach { add(elementOdprt(it, priljubljene, namescenIz[it.paket], odpri)) }
             safeer.forEach { v ->
                 add(
                     ElementMreze(

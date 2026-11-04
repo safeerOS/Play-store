@@ -138,4 +138,6 @@
     <string name="safeer_google_login_search">Für Apps aus Google Play anmelden</string>
     <string name="safeer_google_updates_login">Updates aus Google Play nach der Anmeldung (Apps: %1$d)</string>
     <string name="safeer_category_choose">Kategorie</string>
+    <string name="safeer_source_from">Aus %1$s</string>
+    <string name="safeer_source_signature_note">F-Droid und IzzyOnDroid signieren die App jeweils mit eigenem Schlüssel. Nach der Installation lässt sich die Quelle nur durch Deinstallieren wechseln.</string>
 </resources>

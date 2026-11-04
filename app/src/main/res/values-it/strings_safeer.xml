@@ -138,4 +138,6 @@
     <string name="safeer_google_login_search">Accedi per le app di Google Play</string>
     <string name="safeer_google_updates_login">Aggiornamenti da Google Play dopo l’accesso (app: %1$d)</string>
     <string name="safeer_category_choose">Categoria</string>
+    <string name="safeer_source_from">Da %1$s</string>
+    <string name="safeer_source_signature_note">F-Droid e IzzyOnDroid firmano l’app ciascuno con la propria chiave. Dopo l’installazione la fonte non si può cambiare senza disinstallare l’app.</string>
 </resources>

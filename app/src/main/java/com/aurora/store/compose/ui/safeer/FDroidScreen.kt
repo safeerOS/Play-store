@@ -423,6 +423,8 @@ private fun opozorilo(id: String): String = when (id) {
 internal fun FDroidPodrobnosti(
     p: KatalogDatoteka.Povzetek,
     vm: FDroidViewModel,
+    drugi: List<KatalogDatoteka.Povzetek> = emptyList(),
+    zamenjaj: (KatalogDatoteka.Povzetek) -> Unit = {},
     zapri: () -> Unit
 ) {
     val context = LocalContext.current.applicationContext
@@ -438,7 +440,7 @@ internal fun FDroidPodrobnosti(
         }
     }
     when (val b = a) {
-        is Branje.Ima -> FDroidOkno(b.aplikacija, vm, zapri)
+        is Branje.Ima -> FDroidOkno(b.aplikacija, vm, drugi, zamenjaj, zapri)
         else -> SafeerOkno(
             ime = p.ime,
             ikona = FDroidVir.ikonaUrl(p.vir, p.ikona),
@@ -479,7 +481,13 @@ private class Namestitev(
 )
 
 @Composable
-private fun FDroidOkno(a: KatalogDatoteka.Aplikacija, vm: FDroidViewModel, zapri: () -> Unit) {
+private fun FDroidOkno(
+    a: KatalogDatoteka.Aplikacija,
+    vm: FDroidViewModel,
+    drugi: List<KatalogDatoteka.Povzetek>,
+    zamenjaj: (KatalogDatoteka.Povzetek) -> Unit,
+    zapri: () -> Unit
+) {
     val context = LocalContext.current.applicationContext
     val sporocila by SafeerIzdaje.sporocila.collectAsStateWithLifecycle()
     val priljubljene by SafeerPriljubljene.seznam.collectAsStateWithLifecycle()
@@ -535,14 +543,22 @@ private fun FDroidOkno(a: KatalogDatoteka.Aplikacija, vm: FDroidViewModel, zapri
         } else {
             null
         },
-        opomba = when {
-            !istiVir -> stringResource(R.string.safeer_other_source)
-            novejsa && !izTegaVira -> stringResource(
-                R.string.safeer_not_our_install,
-                vir.ime,
-                a.verzija
-            )
-            else -> null
+        opomba = listOfNotNull(
+            when {
+                !istiVir -> stringResource(R.string.safeer_other_source)
+                novejsa && !izTegaVira -> stringResource(
+                    R.string.safeer_not_our_install,
+                    vir.ime,
+                    a.verzija
+                )
+                else -> null
+            },
+            // Izbira vira (lastnik 4. 11. 2026): vsak vir podpisuje s svojim kljucem.
+            if (drugi.isNotEmpty()) stringResource(R.string.safeer_source_signature_note) else null
+        ).joinToString("\n").ifEmpty { null },
+        viri = drugi.map { d ->
+            val ime = FDroidVir.repo(d.vir).ime
+            GumbOkna(stringResource(R.string.safeer_source_from, ime), false) { zamenjaj(d) }
         },
         stanje = sporocila[a.paket],
         gumbi = if (n == null) {

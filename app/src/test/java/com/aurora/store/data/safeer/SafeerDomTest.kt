@@ -75,4 +75,26 @@ class SafeerDomTest {
         ).isEqualTo(2)
         assertThat(SafeerDom.izGooglePlay(listOf(null, "com.android.shell"))).isEqualTo(0)
     }
+
+    @Test
+    fun enaKarticaZaDvojnika() {
+        val oba = listOf("izzy", "fdroid")
+        // Ni namescena: F-Droid ima prednost ne glede na vrstni red.
+        assertThat(SafeerDom.virKartice(oba, null)).isEqualTo("fdroid")
+        // Namescena iz IzzyOnDroid: kartica kaze ta vir.
+        assertThat(SafeerDom.virKartice(oba, "izzy")).isEqualTo("izzy")
+        // Vir, ki ga ni med kandidati, ne velja.
+        assertThat(SafeerDom.virKartice(oba, "google")).isEqualTo("fdroid")
+        assertThat(SafeerDom.virKartice(listOf("izzy"), null)).isEqualTo("izzy")
+    }
+
+    @Test
+    fun namescenIzPoZapisuInPodpisu() {
+        val oba = listOf("fdroid", "izzy")
+        assertThat(SafeerDom.namescenIz(oba, false, "izzy") { true }).isNull()
+        assertThat(SafeerDom.namescenIz(oba, true, "izzy") { it == "fdroid" }).isEqualTo("izzy")
+        assertThat(SafeerDom.namescenIz(oba, true, null) { it == "izzy" }).isEqualTo("izzy")
+        // Namescena, a podpis ne ustreza nobenemu viru (npr. iz Google Play): vira ne ugibamo.
+        assertThat(SafeerDom.namescenIz(oba, true, null) { false }).isNull()
+    }
 }

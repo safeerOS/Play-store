@@ -36,6 +36,23 @@ object OdprtiViriPravila {
         ujemaPodpis: (String) -> Boolean
     ): String? = kandidati.firstOrNull { it == zapisan } ?: kandidati.firstOrNull(ujemaPodpis)
         ?: kandidati.firstOrNull()
+
+    /**
+     * Posodobitev paketa, ki je novejsi v vec virih (neodvisni pregled 4. 11. 2026): prej je zanka obdrzala prvi
+     * vir (F-Droid, le pokazi) in preskocila IzzyOnDroid, iz katerega je bila aplikacija namescena. Zdaj izbira po
+     * [izberiVir] - zapisan vir namestitve (PONUDI) zmaga nad drugimi (LE_POKAZI).
+     */
+    fun <T> izberiPosodobitev(
+        kandidati: List<T>,
+        vir: (T) -> String,
+        zapisan: String?,
+        ujemaPodpis: (T) -> Boolean
+    ): T? {
+        val izbran = izberiVir(kandidati.map(vir), zapisan) { id ->
+            kandidati.any { vir(it) == id && ujemaPodpis(it) }
+        } ?: return null
+        return kandidati.firstOrNull { vir(it) == izbran }
+    }
 }
 
 /**

@@ -137,4 +137,52 @@ class SafeerDomTest {
         assertThat(SafeerDom.drugPodpis(listOf("AA11"), listOf("aa11"))).isFalse()
         assertThat(SafeerDom.drugPodpis(emptyList(), listOf("bb22"))).isFalse()
     }
+
+    @Test
+    fun posodobitevIzViraNamestitve() {
+        // Namesceno iz IzzyOnDroid, novejse v obeh: ponudi se IzzyOnDroid (prej F-Droid, le pokazi).
+        val k = listOf("fdroid" to 2, "izzy" to 3)
+        val izbran = OdprtiViriPravila.izberiPosodobitev(k, { it.first }, "izzy") { true }
+        assertThat(izbran?.first).isEqualTo("izzy")
+        assertThat(OdprtiViriPravila.posodobitev("izzy", izbran!!.first))
+            .isEqualTo(OdprtiViriPravila.Posodobitev.PONUDI)
+        // Ni zapisa: vir z ujemajocim podpisom, sicer prvi.
+        val pravila = OdprtiViriPravila
+        val poPodpisu = pravila.izberiPosodobitev(k, { it.first }, null) { it.first == "izzy" }
+        assertThat(poPodpisu?.first).isEqualTo("izzy")
+        assertThat(OdprtiViriPravila.izberiPosodobitev(k, { it.first }, null) { false }?.first)
+            .isEqualTo("fdroid")
+        val prazno = emptyList<Pair<String, Int>>()
+        assertThat(pravila.izberiPosodobitev(prazno, { it.first }, null) { true }).isNull()
+    }
+
+    @Test
+    fun priljubljenaPoPaketu() {
+        // Star zapis »fdroid:vlc« velja tudi, ko kartica kaze IzzyOnDroid.
+        val stari = setOf("fdroid:org.videolan.vlc")
+        assertThat(SafeerZvrsti.priljubljenaOdprta(stari, "org.videolan.vlc")).isTrue()
+        assertThat(SafeerZvrsti.priljubljenaOdprta(stari, "org.videolan")).isFalse()
+        // Odstranitev pobrise vse oblike, dodajanje zapise samo paket.
+        val oba = stari + "izzy:org.videolan.vlc"
+        assertThat(SafeerZvrsti.preklopiOdprto(oba, "org.videolan.vlc")).isEmpty()
+        assertThat(SafeerZvrsti.preklopiOdprto(emptySet(), "a.b")).containsExactly("a.b")
+    }
+
+    @Test
+    fun filtriVZadnjiVrsti() {
+        // Prva vrsta y=0 (filtri 0-5), druga y=60 (Google Play): DOL na mrezo samo iz druge.
+        val vrhovi = mapOf(0 to 0, 1 to 0, 5 to 0, 6 to 60)
+        assertThat(SafeerDom.vZadnjiVrsti(vrhovi, 0)).isFalse()
+        assertThat(SafeerDom.vZadnjiVrsti(vrhovi, 6)).isTrue()
+        assertThat(SafeerDom.vZadnjiVrsti(mapOf(0 to 0, 1 to 0), 1)).isTrue()
+        assertThat(SafeerDom.vZadnjiVrsti(emptyMap(), 3)).isTrue()
+    }
+
+    @Test
+    fun velikostBrezNicle() {
+        assertThat(SafeerDom.megabajti(0)).isNull()
+        assertThat(SafeerDom.megabajti(-1)).isNull()
+        assertThat(SafeerDom.megabajti(500_000)).isEqualTo("< 1 MB")
+        assertThat(SafeerDom.megabajti(93L * 1024 * 1024)).isEqualTo("93 MB")
+    }
 }

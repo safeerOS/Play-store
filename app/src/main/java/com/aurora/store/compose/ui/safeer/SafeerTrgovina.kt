@@ -45,6 +45,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -62,6 +63,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -223,6 +226,7 @@ fun SafeerTrgovina(
     if (postavke.none { it.kljuc == izbira }) izbira = DOMOV
     val izbranaFokus = remember { FocusRequester() }
     var vsebinaFokus by remember { mutableStateOf(false) }
+    val domFilter = remember { FocusRequester() }
     var kajFokus by remember { mutableStateOf(false) }
     var izbranaApl by remember { mutableStateOf<KatalogDatoteka.Povzetek?>(null) }
     var izbranaSafeer by remember { mutableStateOf<String?>(null) }
@@ -272,11 +276,13 @@ fun SafeerTrgovina(
         ) {
             for (p in postavke) {
                 val izbrana = p.kljuc == izbira
+                // DESNO iz menija na Dom gre na izbrani filter (TV 4. 11. 2026: prej vedno Priljubljene).
+                val m = if (izbrana) Modifier.focusRequester(izbranaFokus) else Modifier
                 PostavkaMenija(
                     p,
                     izbrana,
                     !ozek,
-                    if (izbrana) Modifier.focusRequester(izbranaFokus) else Modifier
+                    m.focusProperties { if (izbira == DOMOV) right = domFilter }
                 ) { izberi(p.kljuc) }
             }
         }
@@ -289,6 +295,7 @@ fun SafeerTrgovina(
         ) {
             when {
                 izbira == DOMOV -> Dom(
+                    domFilter,
                     odprte,
                     zdruzene.namescenIz,
                     (stanjeS as? SafeerViewModel.Stanje.Seznam)?.vrstice.orEmpty(),
@@ -651,7 +658,7 @@ private fun elementOdprt(
     paket = p.paket,
     posodobljeno = p.posodobljeno,
     dodano = p.dodano,
-    priljubljen = SafeerZvrsti.kljuc(p.vir, p.paket) in priljubljene,
+    priljubljen = SafeerZvrsti.priljubljenaOdprta(priljubljene, p.paket),
     oznaka = namescenIz?.let { FDroidVir.repo(it).ime }
 ) { odpri(p) }
 
@@ -716,6 +723,7 @@ private fun imeFiltra(f: SafeerDom.Filter): String = when (f) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Dom(
+    filterFokus: FocusRequester,
     odprte: List<KatalogDatoteka.Povzetek>,
     namescenIz: Map<String, String>,
     safeer: List<SafeerViewModel.Vrstica>,
@@ -791,10 +799,10 @@ private fun Dom(
     // Nov filter zacne na vrhu (WP28 S 4. 11. 2026: po »Pokazi vec« je naslednji filter ostal na dnu).
     val drsenje = rememberLazyListState()
     LaunchedEffect(filter) { drsenje.scrollToItem(0) }
-    val filterFokus = remember { FocusRequester() }
     val prvi = remember { FocusRequester() }
     Column(Modifier.fillMaxSize()) {
         Naslov("🏠  " + stringResource(R.string.safeer_tv_home))
+        val vrhovi = remember(filtri) { mutableStateMapOf<Int, Int>() }
         FlowRow(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -802,10 +810,14 @@ private fun Dom(
         ) {
             filtri.forEachIndexed { i, f ->
                 val izbranFilter = f == filter
-                var m: Modifier = Modifier
+                var m: Modifier = Modifier.onGloballyPositioned {
+                    vrhovi[i] = it.positionInParent().y.toInt()
+                }
                 if (izbranFilter) m = m.focusRequester(filterFokus)
+                // DOL na mrezo samo iz zadnje vrste filtrov (TV 4. 11. 2026: iz prve vrste je preskocil Google
+                // Play v drugi vrsti); iz prve vrste DOL po prostoru na drugo vrsto.
                 m = m.focusProperties {
-                    if (seznam.isNotEmpty()) down = prvi
+                    if (seznam.isNotEmpty() && SafeerDom.vZadnjiVrsti(vrhovi, i)) down = prvi
                     if (i == 0) left = levo
                 }
                 SafeerGumb(imeFiltra(f), izbranFilter, m) { izbran = f.name }

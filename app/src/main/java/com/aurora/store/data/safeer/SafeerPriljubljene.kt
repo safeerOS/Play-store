@@ -31,8 +31,9 @@ object SafeerPriljubljene {
         return _seznam.value
     }
 
-    fun preklopi(context: Context, vir: String, paket: String) {
-        val nov = SafeerZvrsti.preklopi(nalozi(context), SafeerZvrsti.kljuc(vir, paket))
+    /** Preklop po paketu ([SafeerZvrsti.preklopiOdprto]); vir ni vec del kljuca. */
+    fun preklopi(context: Context, paket: String) {
+        val nov = SafeerZvrsti.preklopiOdprto(nalozi(context), paket)
         context.getSharedPreferences(NASTAVITVE, Context.MODE_PRIVATE).edit()
             .putStringSet(KLJUC, nov).apply()
         _seznam.value = nov

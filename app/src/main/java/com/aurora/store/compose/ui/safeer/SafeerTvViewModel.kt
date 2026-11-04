@@ -12,6 +12,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aurora.store.data.safeer.FDroidVir
 import com.aurora.store.data.safeer.KatalogDatoteka
+import com.aurora.store.data.safeer.KatalogDatoteka.Aplikacija
 import com.aurora.store.data.safeer.OdprtiViriPravila
 import com.aurora.store.data.safeer.SafeerDom
 import com.aurora.store.data.safeer.SafeerViriNamestitev
@@ -124,29 +125,35 @@ class SafeerTvViewModel : ViewModel() {
                 safeer = it
             )
         }
+        // Vsi viri z novejso razlicico za paket, nato en izbor (prej je zmagal prvi vir v zanki).
+        val kandidati = LinkedHashMap<String, MutableList<Pair<FDroidVir.Repo, Aplikacija>>>()
         for (vir in FDroidVir.VIRI) {
             for (a in FDroidVir.novejse(context, vir, kode)) {
+                if (izid.any { it.paket == a.paket }) continue
                 val isti = FDroidVir.istiPodpis(
                     FDroidVir.podpisnikiNamescene(context, a.paket),
                     a.podpisniki
                 )
-                if (SafeerZvrsti.jePosodobitev(kode[a.paket], a.verzijaKoda, isti) &&
-                    izid.none { it.paket == a.paket }
-                ) {
-                    // N2: samodejno samo, ce je aplikacijo iz tega vira namestila ta trgovina.
-                    val zapisan = SafeerViriNamestitev.vir(context, a.paket)
-                    izid += Posodobitev(
-                        a.paket,
-                        a.ime,
-                        vir.ime,
-                        imena[a.paket].orEmpty(),
-                        a.verzija,
-                        odprt = a,
-                        lePokazi = OdprtiViriPravila.posodobitev(zapisan, vir.id) !=
-                            OdprtiViriPravila.Posodobitev.PONUDI
-                    )
+                if (SafeerZvrsti.jePosodobitev(kode[a.paket], a.verzijaKoda, isti)) {
+                    kandidati.getOrPut(a.paket) { mutableListOf() } += vir to a
                 }
             }
+        }
+        for ((paket, k) in kandidati) {
+            // N2: samodejno samo, ce je aplikacijo iz tega vira namestila ta trgovina.
+            val zapisan = SafeerViriNamestitev.vir(context, paket)
+            val (vir, a) = OdprtiViriPravila.izberiPosodobitev(k, { it.first.id }, zapisan) { true }
+                ?: continue
+            izid += Posodobitev(
+                a.paket,
+                a.ime,
+                vir.ime,
+                imena[a.paket].orEmpty(),
+                a.verzija,
+                odprt = a,
+                lePokazi = OdprtiViriPravila.posodobitev(zapisan, vir.id) !=
+                    OdprtiViriPravila.Posodobitev.PONUDI
+            )
         }
         return izid.sortedBy { it.ime.lowercase() }
     }

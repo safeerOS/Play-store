@@ -93,6 +93,22 @@ object SafeerDom {
     /** Koliko po pritisku »Pokazi vec«. */
     fun vec(prikazano: Int): Int = prikazano.coerceAtLeast(NA_STRAN) + NA_STRAN
 
+    /**
+     * Ali je filter [i] v zadnji vrsti filtrov ([vrhovi] = zgornji rob gumbov v FlowRow). Neznano = da, da DOL
+     * vedno pride v mrezo.
+     */
+    fun vZadnjiVrsti(vrhovi: Map<Int, Int>, i: Int): Boolean {
+        val vrh = vrhovi[i] ?: return true
+        return vrh >= (vrhovi.values.maxOrNull() ?: vrh)
+    }
+
+    /** Velikost v MB za prikaz; null, ce je ni ali je 0 (Google je za nekatere aplikacije ne pove). */
+    fun megabajti(bajti: Long): String? = when {
+        bajti <= 0 -> null
+        bajti < 1024 * 1024 -> "< 1 MB"
+        else -> "${bajti / (1024 * 1024)} MB"
+    }
+
     /** Kljuc vrstice mreze po vsebini (kljuci elementov), ne po indeksu. */
     fun kljucVrstice(kljuci: List<String>): String = "v:" + kljuci.joinToString("|")
 

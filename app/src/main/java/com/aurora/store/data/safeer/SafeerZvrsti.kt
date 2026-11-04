@@ -101,6 +101,21 @@ object SafeerZvrsti {
     /** Priljubljene so na napravi kot »vir:paket«. */
     fun kljuc(vir: String, paket: String): String = "$vir:$paket"
 
+    /**
+     * Priljubljena aplikacija odprtega vira je vezana na paket, ne na vir (neodvisni pregled 4. 11. 2026: zdruzena
+     * kartica je zamenjala vir in priljubljena je izginila). Velja tudi star zapis »vir:paket« - brez izgube.
+     */
+    fun priljubljenaOdprta(priljubljene: Set<String>, paket: String): Boolean =
+        priljubljene.any { it == paket || it.substringAfter(':', "") == paket }
+
+    /** Preklop po paketu: doda »paket«, odstrani paket in vse stare zapise »vir:paket«. */
+    fun preklopiOdprto(priljubljene: Set<String>, paket: String): Set<String> =
+        if (priljubljenaOdprta(priljubljene, paket)) {
+            priljubljene.filterNot { it == paket || it.substringAfter(':', "") == paket }.toSet()
+        } else {
+            priljubljene + paket
+        }
+
     fun preklopi(priljubljene: Set<String>, kljuc: String): Set<String> =
         if (kljuc in priljubljene) priljubljene - kljuc else priljubljene + kljuc
 

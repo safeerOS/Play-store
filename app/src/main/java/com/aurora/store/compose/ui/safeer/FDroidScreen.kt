@@ -591,8 +591,8 @@ private fun FDroidOkno(
                 if (istiVir) add(GumbOkna(zapriBesedilo, false, zapri))
             }
         },
-        priljubljena = SafeerZvrsti.kljuc(a.vir, a.paket) in priljubljene,
-        preklopiPriljubljeno = { SafeerPriljubljene.preklopi(context, a.vir, a.paket) },
+        priljubljena = SafeerZvrsti.priljubljenaOdprta(priljubljene, a.paket),
+        preklopiPriljubljeno = { SafeerPriljubljene.preklopi(context, a.paket) },
         zapri = zapri
     )
 }

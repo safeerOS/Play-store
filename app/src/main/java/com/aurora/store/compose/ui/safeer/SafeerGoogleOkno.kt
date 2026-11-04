@@ -21,12 +21,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aurora.extensions.requiresObbDir
+import com.aurora.gplayapi.data.models.App
 import com.aurora.store.R
 import com.aurora.store.compose.navigation.Destination
 import com.aurora.store.data.installer.AppInstaller
 import com.aurora.store.data.model.AppState
 import com.aurora.store.data.model.PermissionType
 import com.aurora.store.data.providers.PermissionProvider.Companion.isGranted
+import com.aurora.store.data.safeer.SafeerDom
 import com.aurora.store.data.safeer.SafeerGoogle
 import com.aurora.store.data.safeer.SafeerGoogle.Dejanje
 import com.aurora.store.data.safeer.SafeerTelefon
@@ -156,8 +158,9 @@ fun SafeerGoogleOkno(
                     naprava.second.takeIf { it.isNotBlank() }?.let {
                         stringResource(R.string.safeer_installed_version, it)
                     },
+                    // Brez »0 MB« (TV 4. 11. 2026, Yahoo Mail): velikost samo, ce jo Google pove.
                     stringResource(R.string.safeer_available_version, a.versionName) +
-                        "  ·  ${a.size / (1024 * 1024)} MB",
+                        velikostGoogle(a).let { if (it == null) "" else "  ·  $it" },
                     stringResource(R.string.safeer_source_google) + "  ·  " + a.packageName,
                     a.developerName.takeIf { it.isNotBlank() }
                 )
@@ -176,3 +179,7 @@ fun SafeerGoogleOkno(
         )
     }
 }
+
+/** Velikost aplikacije Google Play; brez nicle (velikost ali vsota datotek, sicer nic). */
+private fun velikostGoogle(a: App): String? =
+    SafeerDom.megabajti(a.size.takeIf { it > 0 } ?: a.fileList.sumOf { it.size })

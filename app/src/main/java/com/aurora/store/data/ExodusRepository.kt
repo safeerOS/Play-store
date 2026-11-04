@@ -49,6 +49,8 @@ class ExodusRepository @Inject constructor(
         )
 
     suspend fun fetchReports(packageName: String): List<Report> = withContext(Dispatchers.IO) {
+        // Gradnja brez kljuca (ni v gitu): ne posiljamo zahteve z neveljavno glavo.
+        if (BuildConfig.EXODUS_API_KEY.isBlank()) return@withContext emptyList()
         try {
             val response = httpClient.get("${Constants.EXODUS_SEARCH_URL}$packageName", authHeaders)
             parseReports(String(response.responseBytes), packageName)
@@ -69,6 +71,7 @@ class ExodusRepository @Inject constructor(
         val lastSync = Preferences.getLong(context, PREFERENCE_LAST_TRACKER_SYNC)
         val isStale = System.currentTimeMillis() - lastSync > SYNC_INTERVAL_MS
         if (trackerDao.count() > 0 && !isStale) return@withContext
+        if (BuildConfig.EXODUS_API_KEY.isBlank()) return@withContext
 
         val response = httpClient.get(Constants.EXODUS_TRACKERS_URL, authHeaders)
         val trackers = json.decodeFromString<TrackersResponse>(String(response.responseBytes))

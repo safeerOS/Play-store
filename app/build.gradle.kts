@@ -72,7 +72,8 @@ configure<ApplicationExtension> {
         testInstrumentationRunner = "com.aurora.store.HiltInstrumentationTestRunner"
         testInstrumentationRunnerArguments["disableAnalytics"] = "true"
 
-        buildConfigField("String", "EXODUS_API_KEY", "\"bbe6ebae4ad45a9cbacb17d69739799b8df2c7ae\"")
+        // Kljuc Exodus ni v gitu (neodvisni pregled 4. 11. 2026): local.properties ali okolje (CI).
+        buildConfigField("String", "EXODUS_API_KEY", "\"${exodusKljuc()}\"")
         buildConfigField("long", "BUILD_TIMESTAMP", "${lastCommitTimestamp.get()}L")
 
         missingDimensionStrategy("device", "vanilla")
@@ -278,4 +279,14 @@ dependencies {
 
     // LeakCanary
     debugImplementation(libs.squareup.leakcanary.android)
+}
+
+/** Kljuc Exodus iz okolja EXODUS_API_KEY ali local.properties; brez njega prazen (porocila Exodus izklopljena). */
+fun exodusKljuc(): String {
+    val izOkolja = System.getenv("EXODUS_API_KEY").orEmpty().filter { it.isLetterOrDigit() }
+    if (izOkolja.isNotEmpty()) return izOkolja
+    val datoteka = rootProject.file("local.properties")
+    if (!datoteka.exists()) return ""
+    val lastnosti = Properties().apply { datoteka.inputStream().use { load(it) } }
+    return lastnosti.getProperty("EXODUS_API_KEY").orEmpty().filter { it.isLetterOrDigit() }
 }

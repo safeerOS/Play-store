@@ -130,11 +130,7 @@ class SafeerTvViewModel : ViewModel() {
         for (vir in FDroidVir.VIRI) {
             for (a in FDroidVir.novejse(context, vir, kode)) {
                 if (izid.any { it.paket == a.paket }) continue
-                val isti = FDroidVir.istiPodpis(
-                    FDroidVir.podpisnikiNamescene(context, a.paket),
-                    a.podpisniki
-                )
-                if (SafeerZvrsti.jePosodobitev(kode[a.paket], a.verzijaKoda, isti)) {
+                if (SafeerZvrsti.jePosodobitev(kode[a.paket], a.verzijaKoda, istiPodpis = true)) {
                     kandidati.getOrPut(a.paket) { mutableListOf() } += vir to a
                 }
             }
@@ -142,8 +138,11 @@ class SafeerTvViewModel : ViewModel() {
         for ((paket, k) in kandidati) {
             // N2: samodejno samo, ce je aplikacijo iz tega vira namestila ta trgovina.
             val zapisan = SafeerViriNamestitev.vir(context, paket)
-            val (vir, a) = OdprtiViriPravila.izberiPosodobitev(k, { it.first.id }, zapisan) { true }
-                ?: continue
+            // Neodvisni pregled 4. 11. 2026 09:10: podpis vira proti podpisu namescene aplikacije (ne { true }).
+            val namescena = FDroidVir.podpisnikiNamescene(context, paket)
+            val (vir, a) = OdprtiViriPravila.izberiPosodobitev(k, { it.first.id }, zapisan) {
+                OdprtiViriPravila.podpisPosodobitve(namescena, it.second.podpisniki)
+            } ?: continue
             izid += Posodobitev(
                 a.paket,
                 a.ime,

@@ -146,12 +146,11 @@ class SafeerDomTest {
         assertThat(izbran?.first).isEqualTo("izzy")
         assertThat(OdprtiViriPravila.posodobitev("izzy", izbran!!.first))
             .isEqualTo(OdprtiViriPravila.Posodobitev.PONUDI)
-        // Ni zapisa: vir z ujemajocim podpisom, sicer prvi.
+        // Ni zapisa: vir z ujemajocim podpisom; brez ujemanja posodobitve ni (neodvisni pregled 4. 11. 2026 09:10).
         val pravila = OdprtiViriPravila
         val poPodpisu = pravila.izberiPosodobitev(k, { it.first }, null) { it.first == "izzy" }
         assertThat(poPodpisu?.first).isEqualTo("izzy")
-        assertThat(OdprtiViriPravila.izberiPosodobitev(k, { it.first }, null) { false }?.first)
-            .isEqualTo("fdroid")
+        assertThat(OdprtiViriPravila.izberiPosodobitev(k, { it.first }, null) { false }).isNull()
         val prazno = emptyList<Pair<String, Int>>()
         assertThat(pravila.izberiPosodobitev(prazno, { it.first }, null) { true }).isNull()
     }

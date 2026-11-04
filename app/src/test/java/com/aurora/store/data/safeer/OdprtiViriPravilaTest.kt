@@ -55,4 +55,23 @@ class OdprtiViriPravilaTest {
         assertThat(OdprtiViriPravila.izberiVir(viri, null) { false }).isEqualTo("fdroid")
         assertThat(OdprtiViriPravila.izberiVir(emptyList(), null) { true }).isNull()
     }
+
+    @Test
+    fun posodobitevSamoZIstimPodpisom() {
+        // Neodvisni pregled 4. 11. 2026 09:10: zapisan vir namestitve s tujim podpisom ne zmaga - vzame se vir z
+        // ujemajocim podpisom, brez ujemanja pa posodobitve ni (prej: prvi vir ne glede na podpis).
+        val k = listOf("fdroid" to "aa11", "izzy" to "bb22")
+        val namescena = setOf("AA11")
+        val podpis: (Pair<String, String>) -> Boolean = {
+            OdprtiViriPravila.podpisPosodobitve(namescena, listOf(it.second))
+        }
+        assertThat(OdprtiViriPravila.izberiPosodobitev(k, { it.first }, "izzy", podpis)?.first)
+            .isEqualTo("fdroid")
+        assertThat(OdprtiViriPravila.izberiPosodobitev(k, { it.first }, "izzy") { false }).isNull()
+        assertThat(OdprtiViriPravila.izberiPosodobitev(k, { it.first }, null) { false }).isNull()
+        assertThat(OdprtiViriPravila.podpisPosodobitve(setOf("AA11"), listOf("x", "aa11"))).isTrue()
+        assertThat(OdprtiViriPravila.podpisPosodobitve(setOf("AA11"), listOf("bb22"))).isFalse()
+        // Podpisa namescene aplikacije ni bilo mogoce prebrati: »ne vem« ni ujemanje.
+        assertThat(OdprtiViriPravila.podpisPosodobitve(emptySet(), listOf("aa11"))).isFalse()
+    }
 }

@@ -41,6 +41,9 @@ object OdprtiViriPravila {
      * Posodobitev paketa, ki je novejsi v vec virih (neodvisni pregled 4. 11. 2026): prej je zanka obdrzala prvi
      * vir (F-Droid, le pokazi) in preskocila IzzyOnDroid, iz katerega je bila aplikacija namescena. Zdaj izbira po
      * [izberiVir] - zapisan vir namestitve (PONUDI) zmaga nad drugimi (LE_POKAZI).
+     * Neodvisni pregled 4. 11. 2026 09:10: klicatelj je podal { true } in izberiVir ob neujemanju vrne prvi vir. Zdaj
+     * pridejo v izbor SAMO viri, katerih podpis se ujema z namesceno aplikacijo ([podpisPosodobitve]) - tudi zapisan
+     * vir namestitve s tujim podpisom ne (zamenjan kljuc ali podtaknjen vnos); ce se ne ujema noben, posodobitve ni.
      */
     fun <T> izberiPosodobitev(
         kandidati: List<T>,
@@ -48,10 +51,18 @@ object OdprtiViriPravila {
         zapisan: String?,
         ujemaPodpis: (T) -> Boolean
     ): T? {
-        val izbran = izberiVir(kandidati.map(vir), zapisan) { id ->
-            kandidati.any { vir(it) == id && ujemaPodpis(it) }
-        } ?: return null
-        return kandidati.firstOrNull { vir(it) == izbran }
+        val ujemajoci = kandidati.filter(ujemaPodpis)
+        val izbran = izberiVir(ujemajoci.map(vir), zapisan) { true } ?: return null
+        return ujemajoci.firstOrNull { vir(it) == izbran }
+    }
+
+    /**
+     * Ali posodobitev iz kazala ([izKazala], SHA-256 potrdil podpisnikov) podpise isti kljuc kot namesceno aplikacijo
+     * ([namescena]). Prazen nabor podpisov namescene aplikacije pomeni »ne vem« - to ni ujemanje.
+     */
+    fun podpisPosodobitve(namescena: Set<String>, izKazala: List<String>): Boolean {
+        val kazalo = izKazala.map { it.lowercase() }.toSet()
+        return namescena.any { it.lowercase() in kazalo }
     }
 }
 

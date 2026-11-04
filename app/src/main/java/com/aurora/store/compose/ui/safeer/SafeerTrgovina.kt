@@ -82,6 +82,7 @@ import com.aurora.store.R
 import com.aurora.store.compose.composable.SafeerGumb
 import com.aurora.store.compose.composable.SafeerMeta
 import com.aurora.store.compose.composable.SafeerMreza
+import com.aurora.store.compose.composable.robKartice
 import com.aurora.store.compose.composable.safeerMreza
 import com.aurora.store.compose.navigation.Destination
 import com.aurora.store.compose.ui.apps.category
@@ -534,7 +535,10 @@ private fun zdruzi(
     return Zdruzene(aplikacije, viri, namescen)
 }
 
-/** Postavka menija: izbrana ima polnilo in robni pas levo, fokus obroc 3 dp (vidno z dveh metrov). */
+/**
+ * Postavka menija: izbrana ima polnilo in robni pas levo; okvir fokusa narise SafeerFokusOkvir (en okvir, TV 4. 11.
+ * 2026).
+ */
 @Composable
 private fun PostavkaMenija(
     p: Postavka,
@@ -563,11 +567,6 @@ private fun PostavkaMenija(
                     izbrana -> SafeerMeta.copy(alpha = 0.14f)
                     else -> Color.Transparent
                 }
-            )
-            .border(
-                if (fokus) 3.dp else 0.dp,
-                if (fokus) SafeerMeta else Color.Transparent,
-                oblika
             )
             .clickable(interactionSource = interakcija, indication = null, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically
@@ -673,7 +672,7 @@ private fun KarticaNaprave(
             .width(sirina)
             .clip(oblika)
             .background(if (fokus) Color(0x332DD4BF) else Color(0x28FFFFFF))
-            .border(if (fokus) 3.dp else 1.dp, if (fokus) SafeerMeta else Color(0x22FFFFFF), oblika)
+            .border(robKartice(fokus), oblika)
             .clickable(interactionSource = interakcija, indication = null, onClick = onClick)
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally

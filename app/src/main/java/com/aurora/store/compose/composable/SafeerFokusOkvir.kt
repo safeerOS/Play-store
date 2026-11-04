@@ -1,5 +1,6 @@
 package com.aurora.store.compose.composable
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +24,14 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.dp
 
 private val FokusBarva = Color(0xFF7EDCAB)
+
+/**
+ * Rob kartice in postavke menija: ob fokusu brez lastnega okvirja, ker ga narise ta okvir (en vir). TV 4. 11. 2026,
+ * 23:16: kartica Gridlink Mail je imela dva zelena okvirja (lasten rob 3 dp znotraj in ta okvir zunaj, vmes temna
+ * reza).
+ */
+fun robKartice(fokus: Boolean, mirovanje: Color = Color(0x22FFFFFF)): BorderStroke =
+    BorderStroke(1.dp, if (fokus) Color.Transparent else mirovanje)
 
 /**
  * Safeer fokus okvir za vso Trgovino (daljinec): okoli elementa s fokusom narise jasen okvir v barvi Safeer.

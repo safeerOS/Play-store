@@ -1,7 +1,6 @@
 package com.aurora.store.compose.ui.safeer
 
 import android.content.Context
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,6 +42,7 @@ import com.aurora.store.R
 import com.aurora.store.compose.composable.SafeerGumb
 import com.aurora.store.compose.composable.SafeerMreza
 import com.aurora.store.compose.composable.rememberSafeerMreza
+import com.aurora.store.compose.composable.robKartice
 import com.aurora.store.data.safeer.SafeerDom
 import com.aurora.store.data.safeer.SafeerIzdaje
 import com.aurora.store.data.safeer.SafeerOknoGumbi
@@ -268,10 +268,7 @@ internal fun SafeerKartica(
             .fillMaxWidth()
             .clip(oblika)
             .background(if (fokus) Meta.copy(alpha = 0.22f) else Color(0x28FFFFFF))
-            .border(
-                BorderStroke(if (fokus) 3.dp else 1.dp, if (fokus) Meta else Color(0x33FFFFFF)),
-                oblika
-            )
+            .border(robKartice(fokus, Color(0x33FFFFFF)), oblika)
             .clickable(interactionSource = interakcija, indication = null, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically

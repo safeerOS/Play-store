@@ -5,10 +5,15 @@
 
 package com.aurora.store.compose.ui.accounts
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -36,6 +41,7 @@ import com.aurora.store.R
 import com.aurora.store.compose.navigation.Destination
 import com.aurora.store.data.event.AuthEvent
 import com.aurora.store.data.model.AuthState
+import com.aurora.store.data.safeer.SafeerPrijavaPravila
 import com.aurora.store.util.AC2DMUtil
 import com.aurora.store.util.Preferences
 import com.aurora.store.util.RestartUtil
@@ -224,10 +230,25 @@ fun GoogleLoginScreen(
                             nazajVSpletu = view.canGoBack()
                         }
 
+                        // S1 (5. 11. 2026): glavni okvir samo po Googlu; druga spletna stran zunaj, druge sheme nikamor.
+                        override fun shouldOverrideUrlLoading(
+                            view: WebView,
+                            request: WebResourceRequest
+                        ): Boolean {
+                            if (!request.isForMainFrame) return false
+                            return preusmeriIzPrijave(ctx, request.url.toString())
+                        }
+
+                        @Deprecated("Android 6 nima WebResourceRequest")
+                        override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean =
+                            preusmeriIzPrijave(ctx, url)
+
                         override fun onPageFinished(view: WebView, url: String) {
                             nazajVSpletu = view.canGoBack()
                             if (!view.hasFocus()) view.requestFocus(View.FOCUS_DOWN)
                             view.evaluateJavascript(JS_DALJINEC, null)
+                            // S1: zeton in e-naslov samo s strani accounts.google.com, ne s tuje strani (login CSRF).
+                            if (!SafeerPrijavaPravila.zetonDovoljen(url)) return
                             val cookies = CookieManager.getInstance().getCookie(url) ?: return
                             val cookieMap = AC2DMUtil.parseCookieString(cookies)
                             val oauthToken = cookieMap[AUTH_TOKEN] ?: return
@@ -255,3 +276,23 @@ fun GoogleLoginScreen(
         )
     }
 }
+
+/**
+ * Navigacija iz prijave (S1, 5. 11. 2026): true pomeni, da WebView strani NE nalozi. Google ostane v prijavi,
+ * druga spletna stran se odpre v brskalniku (tam jo uporabnik vidi z naslovom), druge sheme se zavrnejo.
+ */
+private fun preusmeriIzPrijave(context: Context, url: String): Boolean =
+    when (SafeerPrijavaPravila.navigacija(url)) {
+        SafeerPrijavaPravila.Navigacija.V_PRIJAVI -> false
+        SafeerPrijavaPravila.Navigacija.ZUNAJ -> {
+            try {
+                val namera = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                namera.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(namera)
+            } catch (_: ActivityNotFoundException) {
+                // Brez brskalnika (TV): strani ne odpremo nikjer, prijava ostane na Googlu.
+            }
+            true
+        }
+        SafeerPrijavaPravila.Navigacija.ZAVRNI -> true
+    }

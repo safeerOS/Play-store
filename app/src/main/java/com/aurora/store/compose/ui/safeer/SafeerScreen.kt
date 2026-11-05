@@ -272,7 +272,12 @@ internal fun SafeerKartica(
             .border(robKartice(fokus, Color(0x33FFFFFF)), oblika)
             .clickable(interactionSource = interakcija, indication = null, onClick = onClick)
             // Opis na vozliscu clickable (s fokusom), TV 5. 11. 2026.
-            .opisElementa("$naslov, $desno")
+            // Otroci so iz semantike izbrisani: opis pove vse, kar kartica pokaze.
+            .opisElementa(
+                listOf(naslov, opis, stanje.orEmpty(), desno)
+                    .filter { it.isNotEmpty() }
+                    .joinToString(", ")
+            )
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

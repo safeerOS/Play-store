@@ -31,10 +31,10 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.aurora.store.data.safeer.SafeerFokusPravila
 
@@ -82,10 +82,11 @@ fun Modifier.lastenFokus(): Modifier = composed {
 /**
  * Opis elementa za bralnik zaslona in orodja (uiautomator): kartice in postavke menija so bile v drevesu
  * dostopnosti brez besedila (fokus-straza na TV 5. 11. 2026, View ''). [izbran] = izbrana postavka menija.
- * Postavi ZA clickable: tako je del vozlisca clickable (ta zdruzi potomce in ima fokus); pred clickable je bil opis
- * na locenem vozliscu brez fokusa (uiautomator 5. 11. 2026: focused=true z content-desc "").
+ * Postavi ZA clickable. clearAndSet: Compose UI (SemanticsNode.emitFakeNodes) vozliscu, ki zdruzuje potomce in
+ * ima otroke, opis in vlogo prestavi na umetna otroska vozlisca - fokusirano vozlisce je imelo content-desc ""
+ * (dom5 in dom6). Brez otrok v semantiki opis ostane na vozliscu s fokusom; besedila otrok so v opisu.
  */
-fun Modifier.opisElementa(opis: String, izbran: Boolean? = null): Modifier = semantics {
+fun Modifier.opisElementa(opis: String, izbran: Boolean? = null): Modifier = clearAndSetSemantics {
     contentDescription = opis
     role = Role.Button
     if (izbran != null) selected = izbran

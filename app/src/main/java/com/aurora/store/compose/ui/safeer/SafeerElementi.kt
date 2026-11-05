@@ -137,7 +137,8 @@ internal fun KarticaElementa(e: ElementMreze, sirina: Dp, modifier: Modifier = M
             .border(robKartice(fokus), oblika)
             .clickable(interactionSource = interakcija, indication = null, onClick = e.odpri)
             // Opis na vozliscu clickable (s fokusom), TV 5. 11. 2026.
-            .opisElementa(e.ime)
+            // Otroci so iz semantike izbrisani: ime in vir namestitve v opisu.
+            .opisElementa(listOfNotNull(e.ime, e.oznaka).joinToString(", "))
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

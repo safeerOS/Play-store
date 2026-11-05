@@ -71,13 +71,23 @@ class EnOkvirFokusaTest {
         // Opis takoj za clickable (isto, fokusirano vozlisce), ne pred njim (uiautomator 5. 11. 2026).
         val klik = Regex("""\.clickable\(interactionSource = interakcija[^\n]*\n""")
         val zaKlikom = Regex(
-            """\.clickable\(interactionSource = interakcija[^\n]*\n(\s*//[^\n]*\n)?\s*\.opisElementa\("""
+            """\.clickable\(interactionSource = interakcija[^\n]*\n(\s*//[^\n]*\n)*\s*\.opisElementa\("""
         )
         val narobe = datoteke().filter { it.name != "SafeerGumb.kt" }.filter { f ->
             val t = f.readText()
             klik.findAll(t).count() != zaKlikom.findAll(t).count()
         }.map { it.name }
         assertThat(narobe).isEmpty()
+        // Opis brez otrok v semantiki: sicer ga Compose prestavi na umetno otrosko vozlisce brez fokusa
+        // (uiautomator dom6: focused=true z content-desc "", otrok z opisom).
+        val okvir = File(mape[1], "SafeerFokusOkvir.kt").readText()
+        assertThat(okvir).containsMatch(
+            """fun Modifier\.opisElementa\([^)]*\): Modifier = clearAndSetSemantics"""
+        )
+        // Klicatelji ne dodajo svojega cilja fokusa (focusable, selectable, toggleable): en cilj na element.
+        val drugCilj = Regex("""\.(focusable|selectable|toggleable)\(""")
+        val zDrugim = datoteke().filter { drugCilj.containsMatchIn(it.readText()) }.map { it.name }
+        assertThat(zDrugim).isEmpty()
     }
 
     @Test

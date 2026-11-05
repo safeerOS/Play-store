@@ -16,9 +16,9 @@ import com.aurora.gplayapi.data.models.Review
 import com.aurora.gplayapi.exceptions.GooglePlayException
 import com.aurora.gplayapi.helpers.ReviewsHelper
 import com.aurora.store.AuroraApp
-import com.aurora.store.data.PageResult
 import com.aurora.store.data.event.AuthEvent
 import com.aurora.store.data.paging.GenericPagingSource.Companion.manualPager
+import com.aurora.store.data.paging.SledilnikStrani
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -49,17 +49,24 @@ class ReviewViewModel @AssistedInject constructor(
 
     fun fetchReviews(filter: Review.Filter = Review.Filter.ALL) {
         var reviewsNextPageUrl: String? = null
+        // Ponovljen naslov ali stran brez novih mnenj = konec; ReviewScreen ima kljuc commentId in se ob
+        // dvojniku sesuje (StraniPravila)
+        val sledilnik = SledilnikStrani<Review, String> { it.commentId }
 
         manualPager { page ->
             val items = try {
                 when (page) {
-                    1 -> reviewsHelper.getReviews(packageName, filter).also {
-                        reviewsNextPageUrl = it.nextPageUrl
-                    }.reviewList
+                    1 -> {
+                        sledilnik.ponastavi()
+                        reviewsHelper.getReviews(packageName, filter).also {
+                            reviewsNextPageUrl = it.nextPageUrl
+                        }.reviewList
+                    }
 
                     else -> {
-                        if (!reviewsNextPageUrl.isNullOrBlank()) {
+                        if (sledilnik.naslovNov(reviewsNextPageUrl)) {
                             reviewsHelper.next(reviewsNextPageUrl!!).also {
+                                sledilnik.oznaciNaslov(reviewsNextPageUrl)
                                 reviewsNextPageUrl = it.nextPageUrl
                             }.reviewList
                         } else {
@@ -72,7 +79,7 @@ class ReviewViewModel @AssistedInject constructor(
                 AuroraApp.events.send(AuthEvent.SessionExpired(packageName))
                 emptyList()
             }
-            PageResult(items)
+            sledilnik.stran(items)
         }.flow.distinctUntilChanged()
             .cachedIn(viewModelScope)
             .onEach { _reviews.value = it }

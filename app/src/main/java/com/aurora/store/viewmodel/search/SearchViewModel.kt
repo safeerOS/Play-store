@@ -22,10 +22,10 @@ import com.aurora.gplayapi.exceptions.GooglePlayException
 import com.aurora.gplayapi.helpers.contracts.SearchContract
 import com.aurora.gplayapi.helpers.web.WebSearchHelper
 import com.aurora.store.AuroraApp
-import com.aurora.store.data.PageResult
 import com.aurora.store.data.event.AuthEvent
 import com.aurora.store.data.model.SearchFilter
 import com.aurora.store.data.paging.GenericPagingSource.Companion.manualPager
+import com.aurora.store.data.paging.SledilnikStrani
 import com.aurora.store.data.providers.AuthProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -74,6 +74,8 @@ class SearchViewModel @Inject constructor(
     fun search(query: String) {
         var nextBundleUrl: String? = null
         val nextStreamUrls = mutableSetOf<String>()
+        // Ponovljen naslov ali stran brez novih aplikacij = konec, dvojniki med stranmi odstranjeni (StraniPravila)
+        val sledilnik = SledilnikStrani<App, String> { it.packageName }
 
         fun Collection<StreamCluster>.flatClusters(): List<App> = this.flatMap { streamCluster ->
             if (streamCluster.hasNext()) {
@@ -85,22 +87,35 @@ class SearchViewModel @Inject constructor(
         manualPager { page ->
             val items = try {
                 when (page) {
-                    1 -> contract.searchResults(query)
-                        .also { nextBundleUrl = it.streamNextPageUrl }
-                        .streamClusters.values
-                        .flatClusters()
+                    1 -> {
+                        sledilnik.ponastavi()
+                        nextStreamUrls.clear()
+                        contract.searchResults(query)
+                            .also { nextBundleUrl = it.streamNextPageUrl }
+                            .streamClusters.values
+                            .flatClusters()
+                    }
 
                     else -> {
+                        val noviNaslovi = nextStreamUrls.filter { sledilnik.naslovNov(it) }
                         when {
-                            nextStreamUrls.isNotEmpty() -> {
-                                nextStreamUrls.map { nextPageStreamUrl ->
+                            noviNaslovi.isNotEmpty() -> {
+                                noviNaslovi.map { nextPageStreamUrl ->
                                     contract.nextStreamCluster(query, nextPageStreamUrl)
-                                }.also { nextStreamUrls.clear() }.flatClusters()
+                                }.also {
+                                    nextStreamUrls.clear()
+                                    noviNaslovi.forEach(sledilnik::oznaciNaslov)
+                                }.flatClusters()
                             }
 
-                            !nextBundleUrl.isNullOrBlank() -> {
+                            sledilnik.naslovNov(nextBundleUrl) -> {
+                                // ostali naslovi skupin so ze nalozeni
+                                nextStreamUrls.clear()
                                 contract.nextStreamBundle(query, nextBundleUrl!!)
-                                    .also { nextBundleUrl = it.streamNextPageUrl }
+                                    .also {
+                                        sledilnik.oznaciNaslov(nextBundleUrl)
+                                        nextBundleUrl = it.streamNextPageUrl
+                                    }
                                     .streamClusters.values
                                     .flatClusters()
                             }
@@ -114,7 +129,7 @@ class SearchViewModel @Inject constructor(
                 AuroraApp.events.send(AuthEvent.SessionExpired())
                 emptyList()
             }
-            PageResult(items)
+            sledilnik.stran(items)
         }.flow.distinctUntilChanged()
             .cachedIn(viewModelScope)
             .onEach { _apps.value = it }

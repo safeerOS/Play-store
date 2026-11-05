@@ -112,7 +112,7 @@ class UpdateWorker @AssistedInject constructor(
 
         if (!authProvider.isSavedAuthDataValid()) {
             Log.i(TAG, "AuthData is not valid, retrying later!")
-            return Result.retry()
+            return PonovitvePravila.poNapaki(runAttemptCount)
         }
 
         try {

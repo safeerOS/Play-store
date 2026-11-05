@@ -31,7 +31,9 @@ import com.aurora.gplayapi.helpers.web.WebStreamHelper
 import com.aurora.store.HomeStash
 import com.aurora.store.data.cache.SafeerStoreCache
 import com.aurora.store.data.model.ViewState
+import com.aurora.store.data.paging.StraniPravila
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -52,6 +54,13 @@ class StreamViewModel @Inject constructor(
 
     // Mutex to protect stash access for thread safety
     private val stashMutex = Mutex()
+
+    // Ze nalozeni naslovi (svezenj po kategoriji, skupina po kategoriji in id): ponovljen naslov
+    // (A->A, A->B->A) ali stran brez novega = konec, sicer se isti plakati nalagajo v nedogled (StraniPravila)
+    private val videniNaslovi = ConcurrentHashMap<String, MutableSet<String>>()
+
+    private fun videni(kljuc: String): MutableSet<String> =
+        videniNaslovi.computeIfAbsent(kljuc) { ConcurrentHashMap.newKeySet() }
 
     /** Kategorije, katerih prva stran je v tej seji ze prisla z omrezja (shranjena je samo za takojsen prikaz). */
     private val svezePrve = java.util.Collections.synchronizedSet(
@@ -96,14 +105,16 @@ class StreamViewModel @Inject constructor(
                     }
 
                     val prva = category !in svezePrve
-                    if (prva || !bundle.hasCluster() || bundle.hasNext()) {
+                    val videniSvezenj = videni("svezenj:${category.name}")
+                    val naprej = StraniPravila.naslovNov(bundle.streamNextPageUrl, videniSvezenj)
+                    if (prva || !bundle.hasCluster() || naprej) {
                         // Fetch new stream bundle
                         val newBundle = if (!prva && bundle.hasCluster()) {
                             streamContract.nextStreamBundle(
                                 bundle.id,
                                 category,
                                 bundle.streamNextPageUrl
-                            )
+                            ).also { videniSvezenj.add(bundle.streamNextPageUrl) }
                         } else {
                             streamContract.fetch(type, category)
                         }
@@ -112,10 +123,24 @@ class StreamViewModel @Inject constructor(
                         val mergedBundle = if (prva) {
                             newBundle
                         } else {
+                            val novih = newBundle.streamClusters.keys.count {
+                                it !in bundle.streamClusters
+                            }
                             bundle.copy(
                                 streamClusters = bundle.streamClusters + newBundle.streamClusters,
-                                streamNextPageUrl = newBundle.streamNextPageUrl
+                                streamNextPageUrl = StraniPravila.naslednjiNaslov(
+                                    newBundle.streamNextPageUrl,
+                                    videniSvezenj,
+                                    novih
+                                )
                             )
+                        }
+                        if (prva) {
+                            // sveza prva stran zamenja predpomnjeno: njeni naslovi se zacnejo znova
+                            videniNaslovi.keys.removeIf {
+                                it == "svezenj:${category.name}" ||
+                                    it.startsWith("skupina:${category.name}:")
+                            }
                         }
                         svezePrve.add(category)
                         stash[category] = mergedBundle
@@ -139,14 +164,20 @@ class StreamViewModel @Inject constructor(
     fun observeCluster(category: StreamContract.Category, streamCluster: StreamCluster) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
+                val naslov = streamCluster.clusterNextPageUrl
+                val videniSkupine = videni("skupina:${category.name}:${streamCluster.id}")
+                // add pred zahtevo: ta stran je ze nalozena ali se nalaga (vzporeden klic ob drsenju)
+                if (streamCluster.hasNext() && !videniSkupine.add(naslov)) return@launch
                 if (streamCluster.hasNext()) {
-                    val newCluster = streamContract.nextStreamCluster(
-                        streamCluster.id,
-                        streamCluster.clusterNextPageUrl
-                    )
+                    val newCluster = try {
+                        streamContract.nextStreamCluster(streamCluster.id, naslov)
+                    } catch (e: Exception) {
+                        videniSkupine.remove(naslov) // napaka omrezja: naslednji poskus znova
+                        throw e
+                    }
 
                     stashMutex.withLock {
-                        updateCluster(category, streamCluster.id, newCluster)
+                        updateCluster(category, streamCluster.id, newCluster, videniSkupine)
                     }
 
                     liveData.postValue(ViewState.Success(stash.toMap()))
@@ -166,14 +197,23 @@ class StreamViewModel @Inject constructor(
     private fun updateCluster(
         category: StreamContract.Category,
         clusterID: Int,
-        newCluster: StreamCluster
+        newCluster: StreamCluster,
+        videni: Set<String>
     ) {
         val bundle = stash[category] ?: return
         val oldCluster = bundle.streamClusters[clusterID] ?: return
 
+        val novi = StraniPravila.samoNovi(
+            newCluster.clusterAppList,
+            oldCluster.clusterAppList.mapTo(HashSet()) { it.packageName }
+        ) { it.packageName }
         val mergedCluster = oldCluster.copy(
-            clusterNextPageUrl = newCluster.clusterNextPageUrl,
-            clusterAppList = oldCluster.clusterAppList + newCluster.clusterAppList
+            clusterNextPageUrl = StraniPravila.naslednjiNaslov(
+                newCluster.clusterNextPageUrl,
+                videni,
+                novi.size
+            ),
+            clusterAppList = oldCluster.clusterAppList + novi
         )
 
         val updatedClusters = bundle.streamClusters.toMutableMap().apply {

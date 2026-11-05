@@ -32,7 +32,7 @@ class ExodusTrackerWorker @AssistedInject constructor(
         Result.success()
     } catch (exception: Exception) {
         Log.e(TAG, "Failed to sync exodus trackers", exception)
-        Result.retry()
+        PonovitvePravila.poNapaki(runAttemptCount)
     }
 
     companion object {

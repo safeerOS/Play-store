@@ -30,9 +30,9 @@ import com.aurora.gplayapi.data.models.StreamCluster
 import com.aurora.gplayapi.exceptions.GooglePlayException
 import com.aurora.gplayapi.helpers.web.WebStreamHelper
 import com.aurora.store.AuroraApp
-import com.aurora.store.data.PageResult
 import com.aurora.store.data.event.AuthEvent
 import com.aurora.store.data.paging.GenericPagingSource.Companion.manualPager
+import com.aurora.store.data.paging.SledilnikStrani
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -63,18 +63,25 @@ class StreamBrowseViewModel @AssistedInject constructor(
 
     fun fetch() {
         var nextPageUrl: String = streamCluster.clusterNextPageUrl
+        // Naslov, ki smo ga ze zahtevali, in stran brez novih aplikacij koncata nalaganje (StraniPravila)
+        val sledilnik = SledilnikStrani<App, String> { it.packageName }
 
         manualPager { page ->
             val items = try {
                 when (page) {
-                    1 -> streamCluster.clusterAppList
+                    1 -> {
+                        sledilnik.ponastavi()
+                        nextPageUrl = streamCluster.clusterNextPageUrl
+                        streamCluster.clusterAppList
+                    }
 
                     else -> {
-                        if (nextPageUrl.isNotBlank()) {
+                        if (sledilnik.naslovNov(nextPageUrl)) {
                             streamHelper.nextStreamCluster(
                                 nextPageUrl.hashCode(),
                                 nextPageUrl
                             ).also {
+                                sledilnik.oznaciNaslov(nextPageUrl)
                                 nextPageUrl = it.clusterNextPageUrl
                             }.clusterAppList
                         } else {
@@ -87,7 +94,7 @@ class StreamBrowseViewModel @AssistedInject constructor(
                 AuroraApp.events.send(AuthEvent.SessionExpired())
                 emptyList()
             }
-            PageResult(items)
+            sledilnik.stran(items)
         }.flow.distinctUntilChanged()
             .cachedIn(viewModelScope)
             .onEach { _apps.value = it }

@@ -36,6 +36,7 @@ import com.aurora.store.data.model.DownloadStatus
 import com.aurora.store.data.model.PlexusReport
 import com.aurora.store.data.model.Report
 import com.aurora.store.data.model.Scores
+import com.aurora.store.data.paging.StraniPravila
 import com.aurora.store.data.providers.AuthProvider
 import com.aurora.store.data.room.download.Download
 import com.aurora.store.data.room.favourite.Favourite
@@ -49,6 +50,7 @@ import com.aurora.store.util.Preferences
 import com.aurora.store.util.Preferences.PREFERENCE_UPDATES_EXTENDED
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -95,6 +97,10 @@ class AppDetailsViewModel @Inject constructor(
     val suggestionsBundle: StateFlow<StreamBundle?> = _suggestionsBundle.asStateFlow()
 
     private var suggestionsState: StreamBundle = StreamBundle.EMPTY
+
+    // Ze nalozeni naslovi po skupini predlogov: ponovljen naslov (A->A, A->B->A) ali stran brez novih
+    // aplikacij = konec, sicer se iste aplikacije pripenjajo v nedogled (StraniPravila)
+    private val videniSkupin = ConcurrentHashMap<Int, MutableSet<String>>()
 
     private val _featuredReviews = MutableStateFlow<List<Review>>(emptyList())
     val featuredReviews = _featuredReviews.asStateFlow()
@@ -460,6 +466,7 @@ class AppDetailsViewModel @Inject constructor(
                 val pageClusters = pageBundle.streamClusters.filterValues {
                     it.clusterTitle.isNotBlank() && it.clusterAppList.isNotEmpty()
                 }
+                videniSkupin.clear()
                 suggestionsState = pageBundle.copy(streamClusters = pageClusters)
                 _suggestionsBundle.value = suggestionsState
             } catch (exception: Exception) {
@@ -473,21 +480,31 @@ class AppDetailsViewModel @Inject constructor(
         if (!cluster.hasNext()) return
 
         viewModelScope.launch(Dispatchers.IO) {
+            val naslov = cluster.clusterNextPageUrl
+            val videni = videniSkupin.computeIfAbsent(cluster.id) { ConcurrentHashMap.newKeySet() }
+            // add pred zahtevo: vzporeden klic ob drsenju iste strani ne nalozi se enkrat
+            if (!videni.add(naslov)) return@launch
             try {
-                val nextPage = appDetailsHelper.getNextStreamCluster(
-                    cluster.id,
-                    cluster.clusterNextPageUrl
-                )
+                val nextPage = appDetailsHelper.getNextStreamCluster(cluster.id, naslov)
                 val existing = suggestionsState.streamClusters[cluster.id] ?: return@launch
+                val novi = StraniPravila.samoNovi(
+                    nextPage.clusterAppList,
+                    existing.clusterAppList.mapTo(HashSet()) { it.packageName }
+                ) { it.packageName }
                 val mergedCluster = existing.copy(
-                    clusterAppList = existing.clusterAppList + nextPage.clusterAppList,
-                    clusterNextPageUrl = nextPage.clusterNextPageUrl
+                    clusterAppList = existing.clusterAppList + novi,
+                    clusterNextPageUrl = StraniPravila.naslednjiNaslov(
+                        nextPage.clusterNextPageUrl,
+                        videni,
+                        novi.size
+                    )
                 )
                 suggestionsState = suggestionsState.copy(
                     streamClusters = suggestionsState.streamClusters + (cluster.id to mergedCluster)
                 )
                 _suggestionsBundle.value = suggestionsState
             } catch (exception: Exception) {
+                videni.remove(naslov) // napaka omrezja: naslednji poskus znova
                 Log.e(TAG, "Failed to fetch next cluster page", exception)
             }
         }

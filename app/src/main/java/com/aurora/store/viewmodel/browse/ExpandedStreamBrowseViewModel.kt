@@ -16,9 +16,9 @@ import com.aurora.gplayapi.data.models.App
 import com.aurora.gplayapi.exceptions.GooglePlayException
 import com.aurora.gplayapi.helpers.ExpandedBrowseHelper
 import com.aurora.store.AuroraApp
-import com.aurora.store.data.PageResult
 import com.aurora.store.data.event.AuthEvent
 import com.aurora.store.data.paging.GenericPagingSource.Companion.manualPager
+import com.aurora.store.data.paging.SledilnikStrani
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -53,11 +53,14 @@ class ExpandedStreamBrowseViewModel @AssistedInject constructor(
     private fun fetchApps() {
         var listUrl = ""
         var nextPageUrl = ""
+        // Naslov, ki smo ga ze zahtevali, in stran brez novih aplikacij koncata nalaganje (StraniPravila)
+        val sledilnik = SledilnikStrani<App, String> { it.packageName }
 
         manualPager { page ->
             val items = try {
                 when (page) {
                     1 -> {
+                        sledilnik.ponastavi()
                         val browseResponse = streamHelper.getBrowseStreamResponse(browseUrl)
                         if (browseResponse.hasBrowseTab()) {
                             listUrl = browseResponse.browseTab.listUrl
@@ -74,11 +77,12 @@ class ExpandedStreamBrowseViewModel @AssistedInject constructor(
                     }
 
                     else -> {
-                        if (nextPageUrl.isNotBlank()) {
+                        if (sledilnik.naslovNov(nextPageUrl)) {
                             val cluster = streamHelper.getExpandedBrowseClusters(
                                 nextPageUrl.hashCode(),
                                 nextPageUrl
                             )
+                            sledilnik.oznaciNaslov(nextPageUrl)
                             nextPageUrl = cluster.clusterNextPageUrl
                             cluster.clusterAppList
                         } else {
@@ -91,7 +95,7 @@ class ExpandedStreamBrowseViewModel @AssistedInject constructor(
                 AuroraApp.events.send(AuthEvent.SessionExpired())
                 emptyList()
             }
-            PageResult(items)
+            sledilnik.stran(items)
         }.flow.distinctUntilChanged()
             .cachedIn(viewModelScope)
             .onEach { _apps.value = it }

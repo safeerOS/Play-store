@@ -28,6 +28,7 @@ import com.aurora.gplayapi.helpers.contracts.TopChartsContract
 import com.aurora.gplayapi.helpers.web.WebTopChartsHelper
 import com.aurora.store.data.cache.SafeerStoreCache
 import com.aurora.store.data.model.ViewState
+import com.aurora.store.data.paging.StraniPravila
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -60,6 +61,10 @@ class TopChartViewModel @Inject constructor(
     private val lestvice = ConcurrentHashMap<Kljuc, StreamCluster>()
     private val vTeku = ConcurrentHashMap.newKeySet<Kljuc>()
     private val nalozeneVSeji = ConcurrentHashMap.newKeySet<Kljuc>()
+
+    // Ze nalozeni naslovi naslednjih strani po lestvici: ponovljen naslov (A->A, A->B->A) ali stran brez
+    // novih aplikacij = konec, sicer Trgovino sprasujemo za isto stran v nedogled (StraniPravila)
+    private val videniNaslovi = ConcurrentHashMap<Kljuc, MutableSet<String>>()
     private val zaporedje = Mutex()
 
     @Volatile
@@ -143,6 +148,7 @@ class TopChartViewModel @Inject constructor(
                 if (cluster.clusterAppList.isEmpty()) return
                 nalozeneVSeji.add(k)
                 lestvice[k] = cluster
+                videniNaslovi.remove(k) // sveza prva stran: naslovi znova
                 SafeerStoreCache.shraniTopChart(k.type, k.chart, cluster)
                 if (izbrana == k) {
                     cakanje?.cancel()
@@ -160,15 +166,27 @@ class TopChartViewModel @Inject constructor(
             try {
                 val target = lestvice[k] ?: return@launch
                 if (!target.hasNext() || k !in nalozeneVSeji) return@launch
-                val nova = topChartsContract.getNextStreamCluster(
-                    target.id,
-                    target.clusterNextPageUrl
-                )
+                val naslov = target.clusterNextPageUrl
+                val videni = videniNaslovi.computeIfAbsent(k) { ConcurrentHashMap.newKeySet() }
+                // add pred zahtevo: vzporeden klic ob drsenju iste strani ne nalozi se enkrat
+                if (!videni.add(naslov)) return@launch
+                val nova = try {
+                    topChartsContract.getNextStreamCluster(target.id, naslov)
+                } catch (e: Exception) {
+                    videni.remove(naslov) // napaka omrezja: naslednji poskus znova
+                    throw e
+                }
+                val novi = StraniPravila.samoNovi(
+                    nova.clusterAppList,
+                    target.clusterAppList.mapTo(HashSet()) { it.packageName }
+                ) { it.packageName }
                 val zdruzena = target.copy(
-                    clusterNextPageUrl = nova.clusterNextPageUrl,
-                    clusterAppList = (target.clusterAppList + nova.clusterAppList).distinctBy {
-                        it.packageName
-                    }
+                    clusterNextPageUrl = StraniPravila.naslednjiNaslov(
+                        nova.clusterNextPageUrl,
+                        videni,
+                        novi.size
+                    ),
+                    clusterAppList = target.clusterAppList + novi
                 )
                 lestvice[k] = zdruzena
                 if (izbrana == k) _state.value = ViewState.Success(zdruzena)

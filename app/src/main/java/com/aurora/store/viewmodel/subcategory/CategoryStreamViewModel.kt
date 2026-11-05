@@ -17,10 +17,12 @@ import com.aurora.gplayapi.helpers.contracts.StreamContract
 import com.aurora.gplayapi.helpers.web.WebCategoryStreamHelper
 import com.aurora.store.data.cache.SafeerStoreCache
 import com.aurora.store.data.model.ViewState
+import com.aurora.store.data.paging.StraniPravila
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -51,6 +53,11 @@ class CategoryStreamViewModel @AssistedInject constructor(
     @Volatile private var nalagam = false
     private var cakanje: kotlinx.coroutines.Job? = null
 
+    // Naslovi, ki smo jih ze zahtevali (zvrst in posamezne skupine): ponovljen naslov (A->A, A->B->A) ali
+    // stran brez novega = konec, sicer se isti plakati nalagajo v nedogled (StraniPravila)
+    private val videniNaslovi: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val videniSkupin = ConcurrentHashMap<Int, MutableSet<String>>()
+
     init {
         fetch()
     }
@@ -76,7 +83,8 @@ class CategoryStreamViewModel @AssistedInject constructor(
                         _viewState.value = ViewState.Success(predpomnjen)
                     }
                 }
-                if (!svezaPrva || streamBundle.hasNext()) {
+                val naslovZvrsti = streamBundle.streamNextPageUrl
+                if (!svezaPrva || StraniPravila.naslovNov(naslovZvrsti, videniNaslovi)) {
                     // Prva stran zvrsti vedno sveza iz Trgovine (predpomnjena je samo za takojsen prikaz);
                     // pozen odgovor ne zavrzemo - pokaze se, ko pride.
                     val prva = !svezaPrva
@@ -90,15 +98,28 @@ class CategoryStreamViewModel @AssistedInject constructor(
                         )
                     }
 
+                    if (!prva) videniNaslovi.add(naslovZvrsti)
                     if (newBundle.hasCluster()) {
                         streamBundle = if (prva) {
                             newBundle
                         } else {
+                            val novih = newBundle.streamClusters.keys.count {
+                                it !in streamBundle.streamClusters
+                            }
                             streamBundle.copy(
                                 streamClusters =
                                 streamBundle.streamClusters + newBundle.streamClusters,
-                                streamNextPageUrl = newBundle.streamNextPageUrl
+                                streamNextPageUrl = StraniPravila.naslednjiNaslov(
+                                    newBundle.streamNextPageUrl,
+                                    videniNaslovi,
+                                    novih
+                                )
                             )
+                        }
+                        if (prva) {
+                            // sveza prva stran zamenja predpomnjeno: njeni naslovi se zacnejo znova
+                            videniNaslovi.clear()
+                            videniSkupin.clear()
                         }
                         svezaPrva = true
                         cakanje?.cancel()
@@ -122,15 +143,31 @@ class CategoryStreamViewModel @AssistedInject constructor(
     fun fetchNextCluster(streamCluster: StreamCluster) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                if (streamCluster.hasNext()) {
-                    val newCluster = categoryStreamContract.nextStreamCluster(
-                        streamCluster.id,
-                        streamCluster.clusterNextPageUrl
-                    )
-                    val mergedCluster = streamCluster.copy(
-                        clusterNextPageUrl = newCluster.clusterNextPageUrl,
-                        clusterAppList =
-                        streamCluster.clusterAppList + newCluster.clusterAppList
+                val naslov = streamCluster.clusterNextPageUrl
+                val videni = videniSkupin.computeIfAbsent(streamCluster.id) {
+                    ConcurrentHashMap.newKeySet()
+                }
+                // add pred zahtevo: vzporedni klic za isto skupino ob drsenju ne nalozi iste strani se enkrat
+                if (streamCluster.hasNext() && videni.add(naslov)) {
+                    val newCluster = try {
+                        categoryStreamContract.nextStreamCluster(streamCluster.id, naslov)
+                    } catch (e: Exception) {
+                        videni.remove(naslov) // napaka omrezja: naslednji poskus znova
+                        throw e
+                    }
+                    // pripnemo na trenutno skupino v svezenju (ne na morda zastarelo iz klica)
+                    val trenutna = streamBundle.streamClusters[streamCluster.id] ?: streamCluster
+                    val novi = StraniPravila.samoNovi(
+                        newCluster.clusterAppList,
+                        trenutna.clusterAppList.mapTo(HashSet()) { it.packageName }
+                    ) { it.packageName }
+                    val mergedCluster = trenutna.copy(
+                        clusterNextPageUrl = StraniPravila.naslednjiNaslov(
+                            newCluster.clusterNextPageUrl,
+                            videni,
+                            novi.size
+                        ),
+                        clusterAppList = trenutna.clusterAppList + novi
                     )
 
                     val newClusters = streamBundle.streamClusters.toMutableMap().apply {

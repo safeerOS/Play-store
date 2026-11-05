@@ -10,6 +10,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -54,6 +55,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -63,6 +65,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -84,6 +87,7 @@ import com.aurora.store.compose.composable.SafeerMeta
 import com.aurora.store.compose.composable.SafeerMreza
 import com.aurora.store.compose.composable.robKartice
 import com.aurora.store.compose.composable.safeerMreza
+import com.aurora.store.compose.composable.videnFokus
 import com.aurora.store.compose.navigation.Destination
 import com.aurora.store.compose.ui.apps.category
 import com.aurora.store.data.model.ViewState
@@ -291,6 +295,21 @@ fun SafeerTrgovina(
             modifier = Modifier
                 .width(SIRINA_MENIJA.dp)
                 .fillMaxHeight()
+                // Vsak vstop fokusa v meni (LEVO iz mreze, DOL iz glave ...) gre na izbrano postavko, ne na
+                // geometrijsko najblizjo (TV 5. 11. 2026: izbrana »Google Play: igre«, fokus je pristal na
+                // »Komunikacija« in jo izbral). Fokus izbere postavko z zamikom (PostavkaMenija) - tako je zelel
+                // lastnik 3. 11. 2026; popravljen je samo vstop.
+                .focusProperties {
+                    onEnter = {
+                        // Samo pri premiku z daljincem; requestFocus (smer Enter) ne preusmerja - brez zanke.
+                        if (requestedFocusDirection != FocusDirection.Enter) {
+                            try {
+                                izbranaFokus.requestFocus()
+                            } catch (_: Exception) {}
+                        }
+                    }
+                }
+                .focusGroup()
                 .verticalScroll(rememberScrollState())
                 .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -556,6 +575,8 @@ private fun PostavkaMenija(
             onClick()
         }
     }
+    // Videz samo, ce ima okno fokus (ne za odprtim oknom); izbira z zamikom ostane na pravem fokusu.
+    val viden = fokus && LocalWindowInfo.current.isWindowFocused
     val oblika = RoundedCornerShape(12.dp)
     Row(
         modifier = modifier
@@ -563,7 +584,7 @@ private fun PostavkaMenija(
             .clip(oblika)
             .background(
                 when {
-                    fokus -> SafeerMeta.copy(alpha = 0.24f)
+                    viden -> SafeerMeta.copy(alpha = 0.24f)
                     izbrana -> SafeerMeta.copy(alpha = 0.14f)
                     else -> Color.Transparent
                 }
@@ -580,9 +601,9 @@ private fun PostavkaMenija(
         Text(p.znak, fontSize = 18.sp, modifier = Modifier.padding(start = 10.dp, end = 10.dp))
         Text(
             p.oznaka,
-            color = if (fokus || izbrana) Color.White else Color(0xCCFFFFFF),
+            color = if (viden || izbrana) Color.White else Color(0xCCFFFFFF),
             fontSize = 16.sp,
-            fontWeight = if (izbrana || fokus) FontWeight.Bold else FontWeight.Normal,
+            fontWeight = if (izbrana || viden) FontWeight.Bold else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(vertical = 10.dp)
@@ -665,7 +686,7 @@ private fun KarticaNaprave(
         }
     }
     val interakcija = remember { MutableInteractionSource() }
-    val fokus by interakcija.collectIsFocusedAsState()
+    val fokus = videnFokus(interakcija)
     val oblika = RoundedCornerShape(16.dp)
     Column(
         modifier = modifier

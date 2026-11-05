@@ -11,7 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,6 +60,7 @@ import com.aurora.store.R
 import com.aurora.store.compose.composable.SafeerMeta
 import com.aurora.store.compose.composable.SafeerMreza
 import com.aurora.store.compose.composable.robKartice
+import com.aurora.store.compose.composable.videnFokus
 import com.aurora.store.data.safeer.SafeerDom
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -123,7 +123,7 @@ internal fun KarticaElementa(e: ElementMreze, sirina: Dp, modifier: Modifier = M
     }
     val vrsta = SafeerDom.ikona(e.ikona != null, napaka, slika != null, nasa)
     val interakcija = remember { MutableInteractionSource() }
-    val fokus by interakcija.collectIsFocusedAsState()
+    val fokus = videnFokus(interakcija)
     val oblika = RoundedCornerShape(16.dp)
     Column(
         modifier = modifier

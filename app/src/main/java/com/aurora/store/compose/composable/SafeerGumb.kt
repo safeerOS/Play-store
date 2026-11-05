@@ -15,7 +15,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -69,7 +68,7 @@ fun SafeerGumb(
     onClick: () -> Unit
 ) {
     val interakcija = remember { MutableInteractionSource() }
-    val fokus by interakcija.collectIsFocusedAsState()
+    val fokus = videnFokus(interakcija)
     val context = LocalContext.current
     val brezGibanja = remember { zmanjsanoGibanje(context) }
     val povecava by animateFloatAsState(
@@ -100,6 +99,8 @@ fun SafeerGumb(
                 ),
                 oblika
             )
+            // Lasten slog fokusa: okvir trgovine okrog gumba ne rise (en okvir, lastnik 5. 11. 2026).
+            .lastenFokus()
             .clickable(interactionSource = interakcija, indication = null, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 9.dp),
         color = if (fokus) SafeerNaMeti else Color.White,

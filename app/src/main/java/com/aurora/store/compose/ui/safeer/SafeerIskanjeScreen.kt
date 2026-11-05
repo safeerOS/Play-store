@@ -50,6 +50,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aurora.store.R
 import com.aurora.store.compose.composable.SafeerGumb
 import com.aurora.store.compose.composable.SafeerMeta
+import com.aurora.store.compose.composable.lastenFokus
 import com.aurora.store.compose.composable.safeerMreza
 import com.aurora.store.compose.navigation.Destination
 import com.aurora.store.data.safeer.FDroidVir
@@ -225,6 +226,8 @@ fun SafeerIskanjeScreen(google: Boolean, onNavigateTo: (Destination) -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
+                    // Polje ima svoj obris fokusa; okvir trgovine okrog njega ne rise (5. 11. 2026).
+                    .lastenFokus()
                     .focusRequester(polje)
                     .onPreviewKeyEvent { e ->
                         val n = e.nativeKeyEvent

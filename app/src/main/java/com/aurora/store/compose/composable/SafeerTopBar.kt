@@ -324,6 +324,7 @@ private fun SafeerTopBarChip(label: String, onClick: () -> Unit, modifier: Modif
             .clip(shape)
             .background(bgColor)
             .border(BorderStroke(borderWidth, borderColor), shape)
+            .lastenFokus()
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -367,6 +368,7 @@ private fun SafeerTopBarIconButton(
             .clip(shape)
             .background(bgColor)
             .border(BorderStroke(borderWidth, borderColor), shape)
+            .lastenFokus()
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -444,6 +446,7 @@ private fun SafeerSelectionDialog(
                                 },
                                 RoundedCornerShape(8.dp)
                             )
+                            .lastenFokus()
                             .clickable(interactionSource = interactionSource, indication = null) {
                                 onSelect(index)
                             }

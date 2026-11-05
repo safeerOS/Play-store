@@ -9,7 +9,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -45,6 +44,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import coil3.compose.AsyncImage
 import com.aurora.store.compose.composable.SafeerMeta
 import com.aurora.store.compose.composable.robKartice
+import com.aurora.store.compose.composable.videnFokus
 import com.aurora.store.data.room.favourite.FavouriteDao
 import com.aurora.store.viewmodel.search.SearchViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -99,7 +99,7 @@ internal fun GoogleKartica(
     onClick: () -> Unit
 ) {
     val interakcija = remember { MutableInteractionSource() }
-    val fokus by interakcija.collectIsFocusedAsState()
+    val fokus = videnFokus(interakcija)
     val oblika = RoundedCornerShape(16.dp)
     Column(
         modifier = modifier

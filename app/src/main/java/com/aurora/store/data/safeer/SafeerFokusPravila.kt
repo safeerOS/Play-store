@@ -35,6 +35,17 @@ object SafeerFokusPravila {
         sirina >= najmanj &&
         visina >= najmanj
 
+    /**
+     * Celica nad celico [i], [j] v mrezi z dolzinami vrstic [dolzine]: isti stolpec v vrsti nad, ce je ta krajsa,
+     * njen zadnji element; null v prvi vrsti. TV 5. 11. 2026: GOR iz druge vrste je skocil na »Vec« zgoraj desno.
+     */
+    fun zgoraj(dolzine: List<Int>, i: Int, j: Int): Pair<Int, Int>? {
+        if (i <= 0 || i - 1 >= dolzine.size) return null
+        val n = dolzine[i - 1]
+        if (n <= 0) return null
+        return (i - 1) to minOf(j, n - 1)
+    }
+
     /** Stevec elementov z lastnim fokusom ob spremembi fokusa enega od njih (nikoli pod 0). */
     fun stevec(stevec: Int, prej: Boolean, zdaj: Boolean): Int = when {
         prej == zdaj -> stevec

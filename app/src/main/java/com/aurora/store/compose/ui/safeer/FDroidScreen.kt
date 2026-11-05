@@ -62,6 +62,7 @@ import coil3.compose.AsyncImage
 import com.aurora.store.R
 import com.aurora.store.compose.composable.SafeerGumb
 import com.aurora.store.compose.composable.SafeerMreza
+import com.aurora.store.compose.composable.opisElementa
 import com.aurora.store.compose.composable.rememberSafeerMreza
 import com.aurora.store.compose.composable.robKartice
 import com.aurora.store.compose.composable.safeerMreza
@@ -635,6 +636,7 @@ internal fun Kartica(
             .clip(oblika)
             .background(if (fokus) Color(0x332DD4BF) else Color(0x28FFFFFF))
             .border(robKartice(fokus), oblika)
+            .opisElementa(a.ime)
             .clickable(interactionSource = interakcija, indication = null, onClick = onClick)
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally

@@ -33,6 +33,14 @@ object SafeerTelefon {
         p.edit().putStringSet(KLJUC, novi).apply()
     }
 
+    /**
+     * Gumb »Prenesi tablicno razlicico« samo, ce ga uporabnik za ta paket se ni izbral. TV 5. 11. 2026 (logcat,
+     * BridgeRace): Google aplikacije ne ponudi niti s profilom tablice, OK je znova sprozil isto napako in gumb je
+     * ostal brez vidne spremembe. Ce je tablica ze izbrana, okno pove, da je ni niti za tablico.
+     */
+    fun ponudiTablico(jeTv: Boolean, niPodprto: Boolean, zeIzbrana: Boolean): Boolean =
+        jeTv && niPodprto && !zeIzbrana
+
     /** Ali je napaka Googlov »ni podprto za to napravo«. */
     fun niPodprto(napaka: String?): Boolean = napaka != null &&
         (

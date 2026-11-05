@@ -26,6 +26,7 @@
     <string name="safeer_fav_added">%1$s: added to favourites ❤️</string>
     <string name="safeer_not_offered_tv">Google does not offer this app for TV.</string>
     <string name="safeer_tablet_hint">You can download the large-screen tablet version, which runs on this device.</string>
+    <string name="safeer_not_offered_tablet">Google Play does not offer this app for TV or for a tablet.</string>
     <string name="safeer_download_tablet">Download tablet version (large screen)</string>
     <string name="safeer_downloading">Downloading %1$d %%</string>
     <string name="safeer_verified_installing">Verified (checksum and Safeer signature), installing …</string>

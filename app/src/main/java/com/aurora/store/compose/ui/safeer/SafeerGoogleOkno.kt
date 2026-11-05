@@ -124,10 +124,16 @@ fun SafeerGoogleOkno(
     }.toMutableList()
     // TV: aplikacija, ki je Google ne ponudi za TV, se lahko namesti s profilom tablice (kot v 4.8.5).
     val err = napaka
+    val tablicaIzbrana = remember(err, packageName) {
+        SafeerTelefon.dovoljeno(context, packageName)
+    }
     if (a != null &&
         err != null &&
-        SafeerTelefon.jeTelevizor(context) &&
-        SafeerTelefon.niPodprto(err.error)
+        SafeerTelefon.ponudiTablico(
+            SafeerTelefon.jeTelevizor(context),
+            SafeerTelefon.niPodprto(err.error),
+            tablicaIzbrana
+        )
     ) {
         gumbi.add(
             0,
@@ -147,7 +153,9 @@ fun SafeerGoogleOkno(
     }
     val opomba = when {
         s == SafeerGoogle.Stanje.NAPAKA -> stringResource(R.string.safeer_details_error)
-        err != null -> if (SafeerTelefon.niPodprto(err.error)) {
+        err != null -> if (SafeerTelefon.niPodprto(err.error) && tablicaIzbrana) {
+            stringResource(R.string.safeer_not_offered_tablet)
+        } else if (SafeerTelefon.niPodprto(err.error)) {
             stringResource(R.string.safeer_not_offered_tv) + " " +
                 stringResource(R.string.safeer_tablet_hint)
         } else {

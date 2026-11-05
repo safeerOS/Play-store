@@ -33,6 +33,29 @@ class SafeerFokusPravilaTest {
     }
 
     @Test
+    fun gorNaVrstoNad() {
+        // Mreza 5 + 5 + 2: GOR iz druge vrste v isti stolpec, iz tretje (krajse) v isti stolpec.
+        val d = listOf(5, 5, 2)
+        assertThat(SafeerFokusPravila.zgoraj(d, 1, 0)).isEqualTo(0 to 0)
+        assertThat(SafeerFokusPravila.zgoraj(d, 1, 4)).isEqualTo(0 to 4)
+        assertThat(SafeerFokusPravila.zgoraj(d, 2, 1)).isEqualTo(1 to 1)
+        // Vrsta nad je krajsa: zadnji element vrste nad.
+        assertThat(SafeerFokusPravila.zgoraj(listOf(2, 5), 1, 4)).isEqualTo(0 to 1)
+        // Prva vrsta: ni celice nad (filter ali obicajno iskanje).
+        assertThat(SafeerFokusPravila.zgoraj(d, 0, 3)).isNull()
+        assertThat(SafeerFokusPravila.zgoraj(listOf(0, 3), 1, 0)).isNull()
+    }
+
+    @Test
+    fun tablicaSamoEnkrat() {
+        // BridgeRace na TV 5. 11. 2026: tudi s profilom tablice »App not supported« - gumba ne ponudimo znova.
+        assertThat(SafeerTelefon.ponudiTablico(true, true, false)).isTrue()
+        assertThat(SafeerTelefon.ponudiTablico(true, true, true)).isFalse()
+        assertThat(SafeerTelefon.ponudiTablico(false, true, false)).isFalse()
+        assertThat(SafeerTelefon.ponudiTablico(true, false, false)).isFalse()
+    }
+
+    @Test
     fun stevecPrehodovFokusa() {
         // Fokus z gumba na gumb: prvi izgubi (1 -> 0), drugi dobi (0 -> 1).
         var s = SafeerFokusPravila.stevec(0, false, true)

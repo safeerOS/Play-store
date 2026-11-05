@@ -54,6 +54,20 @@ class EnOkvirFokusaTest {
         assertThat(t).contains("onEnter = {")
         assertThat(t).contains("izbranaFokus.requestFocus()")
         assertThat(t).contains(".focusGroup()")
+        // DOL na dnu menija ne gre v mrezo (TV 5. 11. 2026).
+        assertThat(t).contains("FocusDirection.Down) cancelFocusChange()")
+    }
+
+    @Test
+    fun karticeInMeniImajoOpis() {
+        // Fokus-straza 5. 11. 2026: kartice in postavke menija v drevesu dostopnosti brez besedila.
+        val brez = datoteke().filter { f ->
+            val t = f.readText()
+            t.contains("clickable(interactionSource = interakcija") &&
+                f.name != "SafeerGumb.kt" &&
+                !t.contains(".opisElementa(")
+        }.map { it.name }
+        assertThat(brez).isEmpty()
     }
 
     @Test

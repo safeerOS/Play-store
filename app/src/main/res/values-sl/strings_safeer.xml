@@ -26,6 +26,7 @@
     <string name="safeer_fav_added">%1$s: dodano med priljubljene ❤️</string>
     <string name="safeer_not_offered_tv">Google te aplikacije namensko za TV ne ponuja.</string>
     <string name="safeer_tablet_hint">Preneseš lahko tablično različico z večjim zaslonom, ki teče na tej napravi.</string>
+    <string name="safeer_not_offered_tablet">Google Play te aplikacije ne ponuja ne za TV ne za tablico.</string>
     <string name="safeer_download_tablet">Prenesi tablično različico (velik zaslon)</string>
     <string name="safeer_downloading">Prenašam %1$d %%</string>
     <string name="safeer_verified_installing">Preverjeno (vsota in Safeer podpis), nameščam …</string>

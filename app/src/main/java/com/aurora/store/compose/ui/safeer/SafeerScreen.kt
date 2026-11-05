@@ -40,6 +40,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aurora.store.R
 import com.aurora.store.compose.composable.SafeerGumb
 import com.aurora.store.compose.composable.SafeerMreza
+import com.aurora.store.compose.composable.opisElementa
 import com.aurora.store.compose.composable.rememberSafeerMreza
 import com.aurora.store.compose.composable.robKartice
 import com.aurora.store.compose.composable.videnFokus
@@ -269,6 +270,7 @@ internal fun SafeerKartica(
             .clip(oblika)
             .background(if (fokus) Meta.copy(alpha = 0.22f) else Color(0x28FFFFFF))
             .border(robKartice(fokus, Color(0x33FFFFFF)), oblika)
+            .opisElementa("$naslov, $desno")
             .clickable(interactionSource = interakcija, indication = null, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically

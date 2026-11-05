@@ -43,6 +43,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -85,6 +86,7 @@ import com.aurora.store.R
 import com.aurora.store.compose.composable.SafeerGumb
 import com.aurora.store.compose.composable.SafeerMeta
 import com.aurora.store.compose.composable.SafeerMreza
+import com.aurora.store.compose.composable.opisElementa
 import com.aurora.store.compose.composable.robKartice
 import com.aurora.store.compose.composable.safeerMreza
 import com.aurora.store.compose.composable.videnFokus
@@ -300,6 +302,10 @@ fun SafeerTrgovina(
                 // »Komunikacija« in jo izbral). Fokus izbere postavko z zamikom (PostavkaMenija) - tako je zelel
                 // lastnik 3. 11. 2026; popravljen je samo vstop.
                 .focusProperties {
+                    // DOL na dnu menija ostane v meniju (TV 5. 11. 2026: skocil je v mrezo desno gor).
+                    onExit = {
+                        if (requestedFocusDirection == FocusDirection.Down) cancelFocusChange()
+                    }
                     onEnter = {
                         // Samo pri premiku z daljincem; requestFocus (smer Enter) ne preusmerja - brez zanke.
                         if (requestedFocusDirection != FocusDirection.Enter) {
@@ -589,6 +595,7 @@ private fun PostavkaMenija(
                     else -> Color.Transparent
                 }
             )
+            .opisElementa(p.oznaka, izbrana)
             .clickable(interactionSource = interakcija, indication = null, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -637,6 +644,8 @@ private fun Moje(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vrnitev++ }
     LaunchedEffect(namescenih, vrnitev) { vmT.naloziMoje(context) }
     val vrstice = remember(seznam, mreza.stolpci) { seznam.orEmpty().chunked(mreza.stolpci) }
+    val kljuci = remember(vrstice) { vrstice.map { v -> v.map { it.paket } } }
+    val fokusMreze = remember { FokusMreze() }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(vertical = 8.dp),
@@ -655,11 +664,13 @@ private fun Moje(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 vrstice[i].forEachIndexed { j, a ->
-                    KarticaNaprave(
-                        a,
-                        mreza.sirina,
-                        if (j == 0) Modifier.focusProperties { left = levo } else Modifier
-                    ) { odpri(a.paket) }
+                    key(a.paket) {
+                        KarticaNaprave(
+                            a,
+                            mreza.sirina,
+                            fokusMreze.celica(kljuci, i, j, levo)
+                        ) { odpri(a.paket) }
+                    }
                 }
             }
         }
@@ -694,6 +705,7 @@ private fun KarticaNaprave(
             .clip(oblika)
             .background(if (fokus) Color(0x332DD4BF) else Color(0x28FFFFFF))
             .border(robKartice(fokus), oblika)
+            .opisElementa(a.ime)
             .clickable(interactionSource = interakcija, indication = null, onClick = onClick)
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally

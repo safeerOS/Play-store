@@ -30,6 +30,11 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.aurora.store.data.safeer.SafeerFokusPravila
 
@@ -72,6 +77,16 @@ fun Modifier.lastenFokus(): Modifier = composed {
         stanje.stevilo = SafeerFokusPravila.stevec(stanje.stevilo, ta.ima, f.hasFocus)
         ta.ima = f.hasFocus
     }
+}
+
+/**
+ * Opis elementa za bralnik zaslona in orodja (uiautomator): kartice in postavke menija so bile v drevesu
+ * dostopnosti brez besedila (fokus-straza na TV 5. 11. 2026, View ''). [izbran] = izbrana postavka menija.
+ */
+fun Modifier.opisElementa(opis: String, izbran: Boolean? = null): Modifier = semantics {
+    contentDescription = opis
+    role = Role.Button
+    if (izbran != null) selected = izbran
 }
 
 /**

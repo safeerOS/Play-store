@@ -82,6 +82,8 @@ fun Modifier.lastenFokus(): Modifier = composed {
 /**
  * Opis elementa za bralnik zaslona in orodja (uiautomator): kartice in postavke menija so bile v drevesu
  * dostopnosti brez besedila (fokus-straza na TV 5. 11. 2026, View ''). [izbran] = izbrana postavka menija.
+ * Postavi ZA clickable: tako je del vozlisca clickable (ta zdruzi potomce in ima fokus); pred clickable je bil opis
+ * na locenem vozliscu brez fokusa (uiautomator 5. 11. 2026: focused=true z content-desc "").
  */
 fun Modifier.opisElementa(opis: String, izbran: Boolean? = null): Modifier = semantics {
     contentDescription = opis

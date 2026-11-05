@@ -270,8 +270,9 @@ internal fun SafeerKartica(
             .clip(oblika)
             .background(if (fokus) Meta.copy(alpha = 0.22f) else Color(0x28FFFFFF))
             .border(robKartice(fokus, Color(0x33FFFFFF)), oblika)
-            .opisElementa("$naslov, $desno")
             .clickable(interactionSource = interakcija, indication = null, onClick = onClick)
+            // Opis na vozliscu clickable (s fokusom), TV 5. 11. 2026.
+            .opisElementa("$naslov, $desno")
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

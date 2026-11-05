@@ -108,8 +108,9 @@ internal fun GoogleKartica(
             .clip(oblika)
             .background(if (fokus) Color(0x332DD4BF) else Color(0x28FFFFFF))
             .border(robKartice(fokus), oblika)
-            .opisElementa(a.ime)
             .clickable(interactionSource = interakcija, indication = null, onClick = onClick)
+            // Opis na vozliscu clickable (s fokusom), TV 5. 11. 2026.
+            .opisElementa(a.ime)
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

@@ -135,8 +135,9 @@ internal fun KarticaElementa(e: ElementMreze, sirina: Dp, modifier: Modifier = M
             .clip(oblika)
             .background(if (fokus) Color(0x332DD4BF) else Color(0x28FFFFFF))
             .border(robKartice(fokus), oblika)
-            .opisElementa(e.ime)
             .clickable(interactionSource = interakcija, indication = null, onClick = e.odpri)
+            // Opis na vozliscu clickable (s fokusom), TV 5. 11. 2026.
+            .opisElementa(e.ime)
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

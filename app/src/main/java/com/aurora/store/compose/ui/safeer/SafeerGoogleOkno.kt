@@ -104,7 +104,11 @@ fun SafeerGoogleOkno(
         Dejanje.ZAPRI to stringResource(R.string.safeer_close)
     )
     val gumbi = dejanja.map { d ->
-        GumbOkna(besedila.getValue(d), d == Dejanje.NAMESTI || d == Dejanje.POSODOBI) {
+        GumbOkna(
+            besedila.getValue(d),
+            d == Dejanje.NAMESTI || d == Dejanje.POSODOBI,
+            SafeerGoogle.nevarno(d)
+        ) {
             when (d) {
                 Dejanje.NAMESTI, Dejanje.POSODOBI -> a?.let { viewModel.enqueueDownload(it) }
                 Dejanje.ODPRI -> try {
@@ -137,7 +141,7 @@ fun SafeerGoogleOkno(
     ) {
         gumbi.add(
             0,
-            GumbOkna(stringResource(R.string.safeer_download_tablet), true) {
+            GumbOkna(stringResource(R.string.safeer_download_tablet), true, nevaren = true) {
                 SafeerTelefon.dovoli(context, a.packageName)
                 viewModel.dismissInstallError()
                 viewModel.enqueueDownload(a)

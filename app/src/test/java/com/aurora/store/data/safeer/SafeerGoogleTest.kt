@@ -29,6 +29,19 @@ class SafeerGoogleTest {
     }
 
     @Test
+    fun googleNamestiNimaPrvegaFokusa() {
+        // TV 5. 11. 2026: nenamescena brezplacna aplikacija ima samo Namesti - fokus dobi Zapri, ki ga doda okno.
+        val ni = SafeerGoogle.dejanja(SafeerGoogle.Stanje.NI, true, false, false)
+        assertThat(ni).containsExactly(SafeerGoogle.Dejanje.NAMESTI)
+        assertThat(SafeerOknoGumbi.prviFokus(ni.map { SafeerGoogle.nevarno(it) })).isEqualTo(-1)
+        // Dvojni OK med prenosom ne preklice prenosa.
+        assertThat(SafeerGoogle.nevarno(SafeerGoogle.Dejanje.PREKLICI)).isTrue()
+        assertThat(SafeerGoogle.nevarno(SafeerGoogle.Dejanje.ODSTRANI)).isTrue()
+        assertThat(SafeerGoogle.nevarno(SafeerGoogle.Dejanje.ODPRI)).isFalse()
+        assertThat(SafeerGoogle.nevarno(SafeerGoogle.Dejanje.ZAPRI)).isFalse()
+    }
+
+    @Test
     fun podrobnostiBrezSeje() {
         assertThat(SafeerGoogle.podrobnosti(imaSejo = false, namescena = true))
             .isEqualTo(SafeerGoogle.Podrobnosti.NAPRAVA)

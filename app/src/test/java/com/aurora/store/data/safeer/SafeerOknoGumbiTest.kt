@@ -65,6 +65,32 @@ class SafeerOknoGumbiTest {
     }
 
     @Test
+    fun prviFokusNiNamestiNiOdstrani() {
+        // TV 5. 11. 2026: okno iz kartice na Domu je imelo fokus na »Namesti« - en nenameren OK je namestil.
+        fun prvi(gumbi: List<Gumb>): Gumb {
+            val nevarni = gumbi.map { SafeerOknoGumbi.nevaren(it) }
+            return gumbi[SafeerOknoGumbi.prviFokus(nevarni)]
+        }
+        assertThat(prvi(g(false))).isEqualTo(Gumb.ZAPRI)
+        // Namesti ostane v oknu (dosegljiv s puscico), le fokusa nima.
+        assertThat(g(false)).contains(Gumb.NAMESTI)
+        for (nam in listOf(false, true)) {
+            for (pos in listOf(false, true)) {
+                for (odpre in listOf(false, true)) {
+                    for (lastna in listOf(false, true)) {
+                        val p = prvi(g(nam, pos = pos, odpre = odpre, lastna = lastna))
+                        assertThat(p).isNoneOf(Gumb.NAMESTI, Gumb.ODSTRANI)
+                    }
+                }
+            }
+        }
+        // Samo nevarni gumbi: -1 (okno doda Zapri s fokusom).
+        assertThat(SafeerOknoGumbi.prviFokus(listOf(true))).isEqualTo(-1)
+        assertThat(SafeerOknoGumbi.prviFokus(emptyList())).isEqualTo(-1)
+        assertThat(SafeerOknoGumbi.prviFokus(listOf(true, false))).isEqualTo(1)
+    }
+
+    @Test
     fun lastneTrgovineNeOdstranimo() {
         assertThat(g(true, lastna = true)).containsExactly(Gumb.ODPRI)
         assertThat(g(true, odpre = false, lastna = true)).containsExactly(Gumb.ZAPRI)

@@ -98,6 +98,13 @@ object SafeerGoogle {
         }
     }
 
+    /**
+     * Dejanje, ki ga en nenameren OK ne sme sproziti s prvim fokusom (TV 5. 11. 2026, SafeerOknoGumbi.nevaren):
+     * Namesti, Odstrani in Preklici (dvojni OK na Namesti bi prenos takoj preklical).
+     */
+    fun nevarno(d: Dejanje): Boolean =
+        d == Dejanje.NAMESTI || d == Dejanje.ODSTRANI || d == Dejanje.PREKLICI
+
     /** Odtis potrdila iz Google Play (SHA-256, base64 URL) v sestnajstiski zapis kot pri F-Droid; null, ce ni veljaven. */
     fun podpisHex(base64: String?): String? = try {
         base64?.takeIf { it.isNotBlank() }?.let { b ->

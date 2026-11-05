@@ -35,4 +35,14 @@ object SafeerOknoGumbi {
         val spredaj = vrsta.filterNotNull().ifEmpty { listOf(Gumb.ZAPRI) }
         return if (lastna) spredaj else spredaj + Gumb.ODSTRANI
     }
+
+    /**
+     * Gumb, ki ga en nenameren OK ob prihodu v okno ne sme sproziti (TV 5. 11. 2026: prvi fokus na »Namesti« iz
+     * kartice na Domu): Namesti nove aplikacije in Odstrani. Posodobi je lahko prvi (aplikacija je ze namescena,
+     * lastnik 4. 11. 2026: iz »Posodobitve« je prvi Posodobi).
+     */
+    fun nevaren(g: Gumb): Boolean = g == Gumb.NAMESTI || g == Gumb.ODSTRANI
+
+    /** Indeks gumba s prvim fokusom: prvi, ki ni nevaren; -1, ce takega ni (okno takrat doda Zapri s fokusom). */
+    fun prviFokus(nevarni: List<Boolean>): Int = nevarni.indexOfFirst { !it }
 }

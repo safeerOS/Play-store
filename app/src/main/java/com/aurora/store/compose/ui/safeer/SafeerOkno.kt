@@ -46,8 +46,13 @@ import com.aurora.store.data.installer.AppInstaller
 import com.aurora.store.data.safeer.SafeerOknoGumbi
 import com.aurora.store.util.PackageUtil
 
-/** Gumb okna aplikacije; prvi dobi fokus daljinca. */
-class GumbOkna(val besedilo: String, val poudarek: Boolean, val akcija: () -> Unit)
+/** Gumb okna aplikacije; prvi, ki ni [nevaren] (SafeerOknoGumbi.prviFokus), dobi fokus daljinca. */
+class GumbOkna(
+    val besedilo: String,
+    val poudarek: Boolean,
+    val nevaren: Boolean = false,
+    val akcija: () -> Unit
+)
 
 /**
  * Gumbi okna iz skupne logike (SafeerOknoGumbi, lastnik 4. 11. 2026) za F-Droid, IzzyOnDroid in Safeer: Odpri zazene
@@ -71,10 +76,11 @@ fun gumbiOkna(
         Toast.makeText(context, R.string.unable_to_open, Toast.LENGTH_SHORT).show()
     }
     return gumbi.map { g ->
+        val n = SafeerOknoGumbi.nevaren(g)
         when (g) {
-            SafeerOknoGumbi.Gumb.NAMESTI -> GumbOkna(namestiB, true, namesti)
-            SafeerOknoGumbi.Gumb.POSODOBI -> GumbOkna(posodobiB, true, namesti)
-            SafeerOknoGumbi.Gumb.ODPRI -> GumbOkna(odpriB, !posodobitev) {
+            SafeerOknoGumbi.Gumb.NAMESTI -> GumbOkna(namestiB, true, n, namesti)
+            SafeerOknoGumbi.Gumb.POSODOBI -> GumbOkna(posodobiB, true, n, namesti)
+            SafeerOknoGumbi.Gumb.ODPRI -> GumbOkna(odpriB, !posodobitev, n) {
                 try {
                     val zagon = PackageUtil.getLaunchIntent(context, paket)
                     if (zagon != null) context.startActivity(zagon) else neOdpre()
@@ -82,10 +88,10 @@ fun gumbiOkna(
                     neOdpre()
                 }
             }
-            SafeerOknoGumbi.Gumb.ODSTRANI -> GumbOkna(odstraniB, false) {
+            SafeerOknoGumbi.Gumb.ODSTRANI -> GumbOkna(odstraniB, false, n) {
                 AppInstaller.uninstall(context, paket)
             }
-            SafeerOknoGumbi.Gumb.ZAPRI -> GumbOkna(zapriB, false, zapri)
+            SafeerOknoGumbi.Gumb.ZAPRI -> GumbOkna(zapriB, false, n, zapri)
         }
     }
 }
@@ -93,7 +99,8 @@ fun gumbiOkna(
 /**
  * Eno okno aplikacije za vse vire (lastnik 3. 11. 2026, 19:25: isti vmesnik s prijavo ali brez): F-Droid,
  * IzzyOnDroid in Google Play. Ikona, ime, opis, verzija, vir, paket, podpisnik, opozorila, stanje prenosa, gumbi
- * in priljubljene. Nazaj zapre okno (ne trgovine), prvi gumb ima fokus.
+ * in priljubljene. Nazaj zapre okno (ne trgovine). Fokus ima prvi gumb, ki ni nevaren (TV 5. 11. 2026: en
+ * nenameren OK na »Namesti« je namestil aplikacijo); brez takega gumba okno doda Zapri s fokusom.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -115,6 +122,7 @@ fun SafeerOkno(
     podpisnikOznaka: Int = R.string.safeer_signer
 ) {
     val prviGumb = remember { FocusRequester() }
+    val prvi = SafeerOknoGumbi.prviFokus(gumbi.map { it.nevaren })
     // Fokus znova na prvi gumb, ko se gumbi spremenijo (npr. po odstranitvi: Odpri, Odstrani -> Namesti, Zapri).
     LaunchedEffect(gumbi.map { it.besedilo }) {
         try {
@@ -171,11 +179,12 @@ fun SafeerOkno(
                         SafeerGumb(
                             g.besedilo,
                             g.poudarek,
-                            if (i == 0) Modifier.focusRequester(prviGumb) else Modifier,
+                            if (i == prvi) Modifier.focusRequester(prviGumb) else Modifier,
                             g.akcija
                         )
                     }
-                    if (gumbi.isEmpty()) {
+                    // Brez gumbov ali samo nevarni (npr. Google: samo Namesti): Zapri dobi fokus.
+                    if (prvi < 0) {
                         SafeerGumb(
                             stringResource(R.string.safeer_close),
                             false,

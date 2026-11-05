@@ -91,6 +91,24 @@ class EnOkvirFokusaTest {
     }
 
     @Test
+    fun oknoAplikacijeFokusNaVarenGumb() {
+        // TV 5. 11. 2026: okno aplikacije je dalo fokus prvemu gumbu (»Namesti«) - en nenameren OK je namestil.
+        val okno = File(mape[0], "SafeerOkno.kt")
+        assumeTrue("izvorna koda ni dosegljiva", okno.isFile)
+        val t = okno.readText()
+        assertThat(t).contains("SafeerOknoGumbi.prviFokus(gumbi.map { it.nevaren })")
+        assertThat(t).contains("if (i == prvi) Modifier.focusRequester(prviGumb)")
+        assertThat(t).doesNotContain("if (i == 0) Modifier.focusRequester(prviGumb)")
+        // Brez varnega gumba okno doda Zapri s fokusom.
+        assertThat(t).contains("if (prvi < 0) {")
+        // Gumbi iz skupne logike in Google povedo, kateri je nevaren.
+        assertThat(t).contains("val n = SafeerOknoGumbi.nevaren(g)")
+        val google = File(mape[0], "SafeerGoogleOkno.kt").readText()
+        assertThat(google).contains("SafeerGoogle.nevarno(d)")
+        assertThat(google).contains("R.string.safeer_download_tablet), true, nevaren = true)")
+    }
+
+    @Test
     fun karticeBrezLastnegaZelenegaRoba() {
         // Kartice in meni: rob iz robKartice (ob fokusu brez roba), ne SafeerMeta/Meta ob fokusu.
         val zelenRob = Regex(

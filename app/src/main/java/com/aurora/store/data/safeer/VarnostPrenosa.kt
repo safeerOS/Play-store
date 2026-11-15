@@ -104,6 +104,15 @@ object VarnostPrenosa {
 
     val FDROID = Politika(hosti = setOf("f-droid.org"), pripone = setOf(".f-droid.org"))
 
+    /**
+     * Politika za vir iz naslova, ki ga sestavimo sami (konstante virov): natancen gostitelj tega naslova;
+     * F-Droid ohrani se svoje pripone. Izzy in druga zrcala tako ne odpovejo (pregled EEE1).
+     */
+    fun politikaVira(url: String): Politika {
+        val host = URL(url).host?.lowercase().orEmpty()
+        return if (host in FDROID.hosti) FDROID else Politika(hosti = setOf(host))
+    }
+
     /** URL po preusmeritvi (relativen Location razresimo glede na [trenutni]); null, ce ni dovoljen. */
     fun naslednjiUrl(trenutni: URL, lokacija: String?, politika: Politika): URL? {
         if (lokacija.isNullOrBlank()) return null
@@ -156,9 +165,12 @@ object VarnostPrenosa {
         izrecniPaket: String?,
         paketKomponente: String?,
         razreseniPaket: String?,
-        razresenSistemski: Boolean
+        razresenSistemski: Boolean,
+        lastniPaket: String? = null
     ): Boolean {
         if (razreseniPaket.isNullOrEmpty() || !razresenSistemski) return false
+        // Izbirnik ("android") pomeni vec ciljev, lastni paket ni namescevalnik (pregled EEE2/EEE3).
+        if (razreseniPaket == "android" || razreseniPaket == lastniPaket) return false
         if (izrecniPaket != null && izrecniPaket != razreseniPaket) return false
         if (paketKomponente != null && paketKomponente != razreseniPaket) return false
         return true

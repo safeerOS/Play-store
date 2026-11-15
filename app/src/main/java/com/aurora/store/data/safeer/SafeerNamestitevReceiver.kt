@@ -26,7 +26,8 @@ class SafeerNamestitevReceiver : BroadcastReceiver() {
                     potrdi.`package`,
                     potrdi.component?.packageName,
                     ri?.packageName,
-                    sistemski
+                    sistemski,
+                    context.packageName
                 )
             ) {
                 Log.w("SafeerIzdaje", "Zavrnjena potrditev namestitve: ${ri?.packageName}")

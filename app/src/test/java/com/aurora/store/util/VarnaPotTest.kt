@@ -94,4 +94,23 @@ class VarnaPotTest {
             delo.deleteRecursively()
         }
     }
+
+    @Test
+    fun imePaketaZavrneNapadalnaImena() {
+        val slaba = listOf(
+            "", ".", "..", "../x", "../../x", "a/b", "a\\b", "a b", "a\u0000b", "a\nb"
+        )
+        for (ime in slaba) {
+            try {
+                VarnaPot.imePaketa(ime)
+                org.junit.Assert.fail("sprejeto ime: $ime")
+            } catch (_: SecurityException) {
+            }
+        }
+        assertEquals("si.safeer.trgovina", VarnaPot.imePaketa("si.safeer.trgovina"))
+        assertEquals(
+            "com.google.android.trichromelibrary_1",
+            VarnaPot.imePaketa("com.google.android.trichromelibrary_1")
+        )
+    }
 }

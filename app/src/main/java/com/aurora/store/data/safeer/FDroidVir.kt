@@ -78,10 +78,10 @@ object FDroidVir {
 
     private val vPomnilniku = java.util.concurrent.ConcurrentHashMap<String, Katalog>()
 
-    /** Preusmeritve sledimo rocno: samo https in f-droid.org ([VarnostPrenosa.FDROID]). */
+    /** Preusmeritve sledimo rocno: samo https in gostitelj vira (F-Droid ima se svoje CDN pripone). */
     private fun povezava(url: String): HttpURLConnection = VarnostPrenosa.odpri(
         url,
-        VarnostPrenosa.FDROID,
+        VarnostPrenosa.politikaVira(url),
         mapOf("User-Agent" to "Safeer-Play-Store"),
         connectTimeout = 15_000,
         readTimeout = 60_000

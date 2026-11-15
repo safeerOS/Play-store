@@ -24,6 +24,16 @@ object VarnaPot {
         return datoteka
     }
 
+    private val IME_PAKETA = Regex("[A-Za-z0-9._-]+")
+
+    /** Ime paketa ali knjiznice s streznika kot ena sestavina poti: samo [A-Za-z0-9._-], ne "." in "..". */
+    fun imePaketa(ime: String): String {
+        if (!IME_PAKETA.matches(ime) || ime == "." || ime == "..") {
+            throw SecurityException("neveljavno ime paketa")
+        }
+        return ime
+    }
+
     /** Niz v enojnih narekovajih za POSIX lupino (sh): ' zamenjamo z '\'' . */
     fun narekovaji(s: String): String = "'" + s.replace("'", "'\\''") + "'"
 

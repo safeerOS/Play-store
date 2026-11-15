@@ -41,7 +41,7 @@ object PathUtil {
     fun getDownloadDirectory(context: Context): File = File(context.cacheDir, DOWNLOADS)
 
     private fun getPackageDirectory(context: Context, packageName: String): File =
-        File(getDownloadDirectory(context), packageName)
+        File(getDownloadDirectory(context), VarnaPot.imePaketa(packageName))
 
     fun getAppDownloadDir(context: Context, packageName: String, versionCode: Long): File =
         File(getPackageDirectory(context, packageName), versionCode.toString())
@@ -53,7 +53,7 @@ object PathUtil {
         sharedLibPackageName: String
     ): File = File(
         getAppDownloadDir(context, packageName, versionCode),
-        "$LIBRARIES/$sharedLibPackageName"
+        "$LIBRARIES/${VarnaPot.imePaketa(sharedLibPackageName)}"
     )
 
     /**
@@ -158,8 +158,10 @@ object PathUtil {
         "${packageName}_$versionCode.apks"
     )
 
-    fun getObbDownloadDir(packageName: String): File =
-        File(Environment.getExternalStorageDirectory(), "/Android/obb/$packageName")
+    fun getObbDownloadDir(packageName: String): File = File(
+        Environment.getExternalStorageDirectory(),
+        "/Android/obb/${VarnaPot.imePaketa(packageName)}"
+    )
 
     fun getSpoofDirectory(context: Context): File = File(context.filesDir, SPOOF)
 

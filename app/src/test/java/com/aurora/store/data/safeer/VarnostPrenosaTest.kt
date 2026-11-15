@@ -217,6 +217,18 @@ class VarnostPrenosaTest {
         assertFalse(VarnostPrenosa.jeVarnaPotrditev(pi, null, null, false))
         assertFalse(VarnostPrenosa.jeVarnaPotrditev("si.napadalec", null, pi, true))
         assertFalse(VarnostPrenosa.jeVarnaPotrditev(null, "si.napadalec", pi, true))
+        // EEE2/EEE3: izbirnik in lastni paket nista namescevalnik.
+        assertFalse(VarnostPrenosa.jeVarnaPotrditev(null, null, "android", true))
+        assertFalse(
+            VarnostPrenosa.jeVarnaPotrditev(
+                null,
+                null,
+                "si.safeer.trgovina",
+                true,
+                "si.safeer.trgovina"
+            )
+        )
+        assertTrue(VarnostPrenosa.jeVarnaPotrditev(null, null, pi, true, "si.safeer.trgovina"))
     }
 
     private companion object {
@@ -244,5 +256,19 @@ BggqhkjOPQQDAgNJADBGAiEA1RaMoul8ETuAKE764KmGdVehTkpfbaFHg0bRFmK7
 a4QCIQDOWrRCgLyDQWsXPgLG/p5Dkb0ip6Vin8D5WLLtzg3WRg==
 -----END CERTIFICATE-----
 """
+    }
+
+    @Test
+    fun politikaViraDovoliGostiteljaVsakegaVira() {
+        for (vir in com.aurora.store.data.safeer.FDroidVir.VIRI) {
+            val p = VarnostPrenosa.politikaVira("${vir.url}/entry.jar")
+            org.junit.Assert.assertTrue(vir.id, p.dovoli(java.net.URL("${vir.url}/entry.jar")))
+            org.junit.Assert.assertFalse(
+                vir.id,
+                p.dovoli(java.net.URL("https://evil.example/entry.jar"))
+            )
+        }
+        val izzy = VarnostPrenosa.politikaVira("https://apt.izzysoft.de/fdroid/repo/entry.jar")
+        org.junit.Assert.assertFalse(izzy.dovoli(java.net.URL("https://f-droid.org/repo/x")))
     }
 }

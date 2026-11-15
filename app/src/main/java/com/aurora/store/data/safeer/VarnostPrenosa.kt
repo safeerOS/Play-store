@@ -93,6 +93,8 @@ object VarnostPrenosa {
             val host = url.host?.lowercase() ?: return false
             if (url.protocol !in sheme) return false
             if (url.userInfo != null) return false
+            // EEE9: samo privzeta vrata https (preusmeritev na drugo vrata ni dovoljena).
+            if (url.protocol == "https" && url.port != -1 && url.port != 443) return false
             return host in hosti || pripone.any { host.endsWith(it) && host.length > it.length }
         }
     }

@@ -271,4 +271,11 @@ a4QCIQDOWrRCgLyDQWsXPgLG/p5Dkb0ip6Vin8D5WLLtzg3WRg==
         val izzy = VarnostPrenosa.politikaVira("https://apt.izzysoft.de/fdroid/repo/entry.jar")
         org.junit.Assert.assertFalse(izzy.dovoli(java.net.URL("https://f-droid.org/repo/x")))
     }
+
+    @Test
+    fun politikaZavrneDrugaVrata() {
+        val p = VarnostPrenosa.politikaVira("https://f-droid.org/repo")
+        org.junit.Assert.assertTrue(p.dovoli(java.net.URL("https://f-droid.org:443/repo")))
+        org.junit.Assert.assertFalse(p.dovoli(java.net.URL("https://f-droid.org:8443/repo")))
+    }
 }

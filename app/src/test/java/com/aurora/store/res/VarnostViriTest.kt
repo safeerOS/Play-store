@@ -29,24 +29,21 @@ class VarnostViriTest {
         assertEquals(listOf("cache-path" to "Downloads"), poti)
     }
 
+    /** Katalog F-Droid (filesDir/fdroid-katalog.json) je izkljucen: izrecno ali z izkljucitvijo cele mape domene »file« (path="."). */
+    private fun izkljucujeKatalog(e: Element) = e.tagName == "exclude" &&
+        e.getAttribute("domain") == "file" &&
+        (e.getAttribute("path") == "fdroid-katalog.json" || e.getAttribute("path") == ".")
+
     @Test
     fun varnostnaKopijaIzkljuciFDroidKatalog() {
         val pravila = xml("src/main/res/xml/backup_rules.xml")
         for (del in pravila.otroci()) {
-            assertTrue(
-                del.tagName,
-                del.otroci().any {
-                    it.tagName == "exclude" &&
-                        it.getAttribute("domain") == "file" &&
-                        it.getAttribute("path") == "fdroid-katalog.json"
-                }
-            )
+            assertTrue(del.tagName, del.otroci().any { izkljucujeKatalog(it) })
         }
+        val legacy = xml("src/main/res/xml/backup_rules_legacy.xml")
         assertTrue(
-            xml("src/main/res/xml/backup_rules_legacy.xml").otroci().any {
-                it.tagName == "exclude" &&
-                    it.getAttribute("domain") == "file" &&
-                    it.getAttribute("path") == "fdroid-katalog.json"
+            legacy.otroci().any {
+                izkljucujeKatalog(it)
             }
         )
     }

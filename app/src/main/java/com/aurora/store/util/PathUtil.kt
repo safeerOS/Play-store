@@ -76,11 +76,12 @@ object PathUtil {
                 } else {
                     getAppDownloadDir(context, download.packageName, download.versionCode)
                 }
-                return File(downloadDir, playFile.name)
+                // Ime razdelka pride s streznika: brez /, .. in poti zunaj mape za prenose.
+                return VarnaPot.podrejenaDatoteka(downloadDir, playFile.name)
             }
 
             PlayFile.Type.OBB, PlayFile.Type.PATCH -> {
-                File(getObbDownloadDir(download.packageName), playFile.name)
+                VarnaPot.podrejenaDatoteka(getObbDownloadDir(download.packageName), playFile.name)
             }
         }
     }

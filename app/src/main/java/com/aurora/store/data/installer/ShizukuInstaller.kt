@@ -141,6 +141,8 @@ class ShizukuInstaller @Inject constructor(
 
         val (sessionId, session) = kotlin.runCatching {
             val params = SessionParams(SessionParams.MODE_FULL_INSTALL)
+            // Kot SessionInstaller: seja sprejme samo APK pricakovanega paketa.
+            params.setAppPackageName(sharedLibPkgName.ifBlank { packageName })
 
             // Replace existing app (Updates)
             var flags = Refine

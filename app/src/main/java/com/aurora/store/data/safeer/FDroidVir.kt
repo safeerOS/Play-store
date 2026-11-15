@@ -12,7 +12,6 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
-import java.net.URL
 import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.util.jar.JarFile
@@ -79,13 +78,14 @@ object FDroidVir {
 
     private val vPomnilniku = java.util.concurrent.ConcurrentHashMap<String, Katalog>()
 
-    private fun povezava(url: String): HttpURLConnection =
-        (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 60_000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "Safeer-Play-Store")
-        }
+    /** Preusmeritve sledimo rocno: samo https in f-droid.org ([VarnostPrenosa.FDROID]). */
+    private fun povezava(url: String): HttpURLConnection = VarnostPrenosa.odpri(
+        url,
+        VarnostPrenosa.FDROID,
+        mapOf("User-Agent" to "Safeer-Play-Store"),
+        connectTimeout = 15_000,
+        readTimeout = 60_000
+    )
 
     private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
 
@@ -206,15 +206,8 @@ object FDroidVir {
             val vnos = jar.getJarEntry("entry.json") ?: throw SecurityException("entry.json manjka")
             // Podpis JAR se preveri sele, ko je vnos prebran do konca.
             val besedilo = jar.getInputStream(vnos).use { it.readBytes() }.toString(Charsets.UTF_8)
-            val podpisniki = vnos.codeSigners ?: throw SecurityException("entry.json ni podpisan")
-            val sha = MessageDigest.getInstance("SHA-256")
-            val ok = podpisniki.any { p ->
-                p.signerCertPath.certificates.any {
-                    hex(sha.digest(it.encoded)) ==
-                        vir.kljuc
-                }
-            }
-            if (!ok) throw SecurityException("entry.jar ni podpisan s kljucem ${vir.ime}")
+            // Natanko en podpisnik in samo potrdilo lista (certificates[0]).
+            VarnostPrenosa.preveriPodpisnikaVnosa(vnos.codeSigners, vir.kljuc)
             return JSONObject(besedilo)
         }
     }

@@ -17,14 +17,11 @@
   ~
   -->
 
+<!-- Samo mapa prenosov (PathUtil.getDownloadDirectory = cache/Downloads); vsi namescevalniki
+     (Native, AM, Service, MicroG) delijo le APK-je iz nje. Celotnega files/, cache/ in zunanjega
+     pomnilnika ne izpostavljamo. -->
 <paths>
-    <files-path
-        name="files"
-        path="." />
     <cache-path
-        name="cache"
-        path="." />
-    <external-path
-        name="external_files"
-        path="." />
+        name="downloads"
+        path="Downloads/" />
 </paths>

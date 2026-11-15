@@ -34,6 +34,7 @@ import com.aurora.store.data.installer.AppInstaller.Companion.EXTRA_DISPLAY_NAME
 import com.aurora.store.data.installer.AppInstaller.Companion.EXTRA_PACKAGE_NAME
 import com.aurora.store.data.installer.AppInstaller.Companion.EXTRA_VERSION_CODE
 import com.aurora.store.data.installer.base.InstallerBase
+import com.aurora.store.data.safeer.SafeerNamestitevReceiver
 import com.aurora.store.util.NotificationUtil
 import com.aurora.store.util.PackageUtil
 import com.aurora.store.util.PathUtil
@@ -100,10 +101,14 @@ abstract class BaseInstallerStatusReceiver : BroadcastReceiver() {
 
     internal fun promptUser(context: Context, intent: Intent) {
         runOnUiThread {
-            val launchIntent = IntentCompat.getParcelableExtra(
-                intent,
-                Intent.EXTRA_INTENT,
-                Intent::class.java
+            // Samo potrditev sistemskega namescevalnika (SafeerNamestitevReceiver.varnaPotrditev).
+            val launchIntent = SafeerNamestitevReceiver.varnaPotrditev(
+                context,
+                IntentCompat.getParcelableExtra(
+                    intent,
+                    Intent.EXTRA_INTENT,
+                    Intent::class.java
+                )
             )
 
             if (launchIntent != null) {

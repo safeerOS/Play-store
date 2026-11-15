@@ -32,6 +32,7 @@ import com.aurora.store.data.model.Installer
 import com.aurora.store.data.model.InstallerInfo
 import com.aurora.store.data.room.download.Download
 import com.aurora.store.util.PackageUtil.isSharedLibraryInstalled
+import com.aurora.store.util.VarnaPot
 import com.topjohnwu.superuser.Shell
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.regex.Pattern
@@ -106,10 +107,16 @@ class RootInstaller @Inject constructor(
             val sessionId = sessionIdMatcher.group(1)?.toInt()
             if (Shell.getShell().isRoot && sessionId != null) {
                 for (file in getFiles(packageName, versionCode, sharedLibPkgName)) {
+                    // Pot in ime (ime razdelka pride s streznika) v enojnih narekovajih,
+                    // da lupina ne izvede $(), `...` ipd.
                     Shell.cmd(
-                        "cat \"${file.absoluteFile}\" | pm install-write -S ${file.length()} $sessionId \"${file.name}\""
-                    )
-                        .exec()
+                        VarnaPot.ukazInstallWrite(
+                            file.absolutePath,
+                            file.length(),
+                            sessionId,
+                            file.name
+                        )
+                    ).exec()
                 }
 
                 val shellResult = Shell.cmd("pm install-commit $sessionId").exec()

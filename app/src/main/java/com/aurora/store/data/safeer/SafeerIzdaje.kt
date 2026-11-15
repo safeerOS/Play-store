@@ -12,7 +12,6 @@ import android.util.Log
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
-import java.net.URL
 import java.security.MessageDigest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,7 +31,9 @@ object SafeerIzdaje {
 
     private const val TAG = "SafeerIzdaje"
     const val VIR = "https://api.github.com/repos/safeerOS/Android-tv/releases/latest"
-    private const val PRENOSI = "https://github.com/safeerOS/Android-tv/releases/download/"
+
+    /** Prenos samo z https://github.com/safeerOS/Android-tv/releases/download/<oznaka>/<ime>. */
+    private const val REPO = "safeerOS/Android-tv"
     const val EXTRA_PAKET = "safeer_paket"
 
     /** SHA-256 Safeer podpisnega potrdila (isti kljuc kot Safeer OS in Safeer Play Store). */
@@ -48,7 +49,8 @@ object SafeerIzdaje {
         val paket: String,
         val verzija: String,
         val url: String,
-        val sha256: String?,
+        /** SHA-256 iz polja `digest` izdaje (obvezno: sredstvo brez vsote zavrnemo). */
+        val sha256: String,
         val velikost: Long
     )
 
@@ -119,11 +121,14 @@ object SafeerIzdaje {
                     ?: continue
             val verzija = ime.removePrefix(v.predpona).removeSuffix(".apk")
             if (!VERZIJA.matches(verzija)) continue
-            val url = a.optString("browser_download_url")
-            if (!url.startsWith(PRENOSI)) continue
-            val digest = a.optString("digest").takeIf {
-                it.startsWith("sha256:")
-            }?.removePrefix("sha256:")?.lowercase()
+            // Samo .../safeerOS/Android-tv/releases/download/<oznaka>/<ime> (brez ../, %, vrat ...).
+            val url = VarnostPrenosa.preveriUrlIzdaje(
+                a.optString("browser_download_url"),
+                REPO,
+                ime
+            ) ?: continue
+            // Brez kontrolne vsote SHA-256 sredstva ne ponudimo (ne zanasamo se samo na podpis).
+            val digest = VarnostPrenosa.sha256IzDigest(a.optString("digest")) ?: continue
             izid += Paket(v.ime, v.paket, verzija, url, digest, a.optLong("size"))
         }
         return izid.distinctBy { it.paket }
@@ -179,17 +184,18 @@ object SafeerIzdaje {
         return razberi(json, naprava)
     }
 
-    private fun povezava(url: String): HttpURLConnection =
-        (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
+    /** Preusmeritve sledimo rocno: samo https in hosti GitHuba ([VarnostPrenosa.GITHUB]). */
+    private fun povezava(url: String, glave: Map<String, String> = emptyMap()): HttpURLConnection =
+        VarnostPrenosa.odpri(
+            url,
+            VarnostPrenosa.GITHUB,
+            mapOf("User-Agent" to "Safeer-Play-Store") + glave,
+            connectTimeout = 15_000,
             readTimeout = 30_000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "Safeer-Play-Store")
-        }
+        )
 
     private fun besedilo(url: String): String {
-        val c = povezava(url)
-        c.setRequestProperty("Accept", "application/vnd.github+json")
+        val c = povezava(url, mapOf("Accept" to "application/vnd.github+json"))
         try {
             if (c.responseCode != 200) throw IOException("GitHub ${c.responseCode}")
             return c.inputStream.bufferedReader().use { it.readText() }
@@ -236,9 +242,11 @@ object SafeerIzdaje {
             c.disconnect()
         }
         val vsota = hex(md.digest())
-        if (p.sha256 != null && vsota != p.sha256) {
+        try {
+            VarnostPrenosa.preveriVsoto(vsota, p.sha256)
+        } catch (e: SecurityException) {
             cilj.delete()
-            throw SecurityException("kontrolna vsota se ne ujema z izdajo")
+            throw e
         }
         try {
             preveriPodpis(context, cilj, p.paket)

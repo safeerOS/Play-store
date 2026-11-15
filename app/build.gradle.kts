@@ -253,6 +253,8 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.androidx.junit)
     testImplementation(libs.google.truth)
+    // org.json v android.jar je samo ogrodje (Stub!); za JVM preizkuse SafeerIzdaje.razberi
+    testImplementation(libs.orgjson)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.google.truth)
     androidTestImplementation(libs.androidx.espresso.core)

@@ -1,0 +1,47 @@
+name: Gradnja
+
+# Safeer Play Store (si.safeer.trgovina): gradnja in preizkusi na GitHubu, da prenosnik in testni PC ostaneta prosta.
+# Zgradi razhroscevalni APK (podpis z javnim testnim kljucem iz repozitorija, brez skrivnosti). Izdajni kljuc ostane doma.
+
+on:
+  push:
+    branches: [main, 'varnost-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gradnja:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # setup-gradle sam preveri gradle-wrapper.jar (validate-wrappers, privzeto true).
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: ktlint, preizkusi in razhroscevalni APK
+        run: ./gradlew --no-daemon ktlintCheck testVanillaDebugUnitTest assembleVanillaDebug
+
+      - name: Preizkusi (porocilo)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: preizkusi
+          path: app/build/test-results/testVanillaDebugUnitTest/
+          if-no-files-found: warn
+
+      - name: APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: safeer-trgovina-apk
+          path: app/build/outputs/apk/vanilla/debug/*.apk
+          if-no-files-found: error

@@ -56,11 +56,10 @@ private fun ScreenContent(onNavigateTo: (Destination) -> Unit = {}) {
                             painter = painterResource(R.drawable.ic_list_check),
                             contentDescription = null
                         )
-                    },
-                    headlineContent = {
-                        Text(stringResource(R.string.onboarding_title_permissions))
                     }
-                )
+                ) {
+                    Text(stringResource(R.string.onboarding_title_permissions))
+                }
             }
             item {
                 ListItem(
@@ -72,9 +71,8 @@ private fun ScreenContent(onNavigateTo: (Destination) -> Unit = {}) {
                             painter = painterResource(R.drawable.ic_installation),
                             contentDescription = null
                         )
-                    },
-                    headlineContent = { Text(stringResource(R.string.title_installation)) }
-                )
+                    }
+                ) { Text(stringResource(R.string.title_installation)) }
             }
             item {
                 ListItem(
@@ -84,9 +82,8 @@ private fun ScreenContent(onNavigateTo: (Destination) -> Unit = {}) {
                             painter = painterResource(R.drawable.ic_ui),
                             contentDescription = null
                         )
-                    },
-                    headlineContent = { Text(stringResource(R.string.pref_ui_title)) }
-                )
+                    }
+                ) { Text(stringResource(R.string.pref_ui_title)) }
             }
             item {
                 ListItem(
@@ -98,9 +95,8 @@ private fun ScreenContent(onNavigateTo: (Destination) -> Unit = {}) {
                             painter = painterResource(R.drawable.ic_notification_settings),
                             contentDescription = null
                         )
-                    },
-                    headlineContent = { Text(stringResource(R.string.title_notifications)) }
-                )
+                    }
+                ) { Text(stringResource(R.string.title_notifications)) }
             }
             item {
                 ListItem(
@@ -110,9 +106,8 @@ private fun ScreenContent(onNavigateTo: (Destination) -> Unit = {}) {
                             painter = painterResource(R.drawable.ic_network),
                             contentDescription = null
                         )
-                    },
-                    headlineContent = { Text(stringResource(R.string.pref_network_title)) }
-                )
+                    }
+                ) { Text(stringResource(R.string.pref_network_title)) }
             }
             item {
                 ListItem(
@@ -122,9 +117,8 @@ private fun ScreenContent(onNavigateTo: (Destination) -> Unit = {}) {
                             painter = painterResource(R.drawable.ic_updates),
                             contentDescription = null
                         )
-                    },
-                    headlineContent = { Text(stringResource(R.string.title_updates)) }
-                )
+                    }
+                ) { Text(stringResource(R.string.title_updates)) }
             }
             item {
                 ListItem(
@@ -134,9 +128,8 @@ private fun ScreenContent(onNavigateTo: (Destination) -> Unit = {}) {
                             painter = painterResource(R.drawable.ic_lock),
                             contentDescription = null
                         )
-                    },
-                    headlineContent = { Text(stringResource(R.string.title_security)) }
-                )
+                    }
+                ) { Text(stringResource(R.string.title_security)) }
             }
         }
     }

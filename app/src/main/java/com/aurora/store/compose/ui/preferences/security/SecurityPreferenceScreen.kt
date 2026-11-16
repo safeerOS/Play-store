@@ -76,7 +76,6 @@ private fun ScreenContent() {
             item {
                 ListItem(
                     modifier = Modifier.clickable { setAppLock(!appLockEnabled) },
-                    headlineContent = { Text(stringResource(R.string.app_lock_title)) },
                     supportingContent = { Text(stringResource(R.string.app_lock_summary)) },
                     trailingContent = {
                         Switch(
@@ -84,13 +83,12 @@ private fun ScreenContent() {
                             onCheckedChange = { setAppLock(it) }
                         )
                     }
-                )
+                ) { Text(stringResource(R.string.app_lock_title)) }
             }
 
             item {
                 ListItem(
                     modifier = Modifier.clickable { setConfirmDeepLink(!confirmDeepLink) },
-                    headlineContent = { Text(stringResource(R.string.confirm_deeplink_title)) },
                     supportingContent = { Text(stringResource(R.string.confirm_deeplink_summary)) },
                     trailingContent = {
                         Switch(
@@ -98,7 +96,7 @@ private fun ScreenContent() {
                             onCheckedChange = { setConfirmDeepLink(it) }
                         )
                     }
-                )
+                ) { Text(stringResource(R.string.confirm_deeplink_title)) }
             }
         }
     }

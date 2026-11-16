@@ -127,21 +127,19 @@ private fun ScreenContent() {
                                 }
                             )
                         },
-                        headlineContent = { Text(stringResource(R.string.app_language)) },
                         supportingContent = { Text(LocalLocale.current.platformLocale.displayName) }
-                    )
+                    ) { Text(stringResource(R.string.app_language)) }
                 }
             }
             item { HorizontalDivider() }
             item {
-                ListItem(headlineContent = { Text(stringResource(R.string.pref_ui_theme)) })
+                ListItem { Text(stringResource(R.string.pref_ui_theme)) }
             }
             item {
                 ListItem(
                     modifier = Modifier.clickable { showThemeDialog = true },
-                    headlineContent = { Text(stringResource(R.string.pref_ui_theme)) },
                     supportingContent = { Text(themeEntries.getOrElse(themeStyle) { "" }) }
-                )
+                ) { Text(stringResource(R.string.pref_ui_theme)) }
             }
             if (isSAndAbove) {
                 item {
@@ -150,7 +148,6 @@ private fun ScreenContent() {
                             dynamicColors = !dynamicColors
                             context.save(PREFERENCE_DYNAMIC_COLORS, dynamicColors)
                         },
-                        headlineContent = { Text(stringResource(R.string.pref_ui_dynamic_color)) },
                         supportingContent = {
                             Text(stringResource(R.string.pref_ui_dynamic_color_desc))
                         },
@@ -163,23 +160,22 @@ private fun ScreenContent() {
                                 }
                             )
                         }
-                    )
+                    ) { Text(stringResource(R.string.pref_ui_dynamic_color)) }
                 }
             }
             item { HorizontalDivider() }
             item {
-                ListItem(headlineContent = { Text(stringResource(R.string.pref_ui_layout)) })
+                ListItem { Text(stringResource(R.string.pref_ui_layout)) }
             }
             item {
                 ListItem(
                     modifier = Modifier.clickable { showTabDialog = true },
-                    headlineContent = { Text(stringResource(R.string.pref_ui_layout_tab)) },
                     supportingContent = { Text(tabEntries.getOrElse(selectedTab) { "" }) }
-                )
+                ) { Text(stringResource(R.string.pref_ui_layout_tab)) }
             }
             item { HorizontalDivider() }
             item {
-                ListItem(headlineContent = { Text(stringResource(R.string.pref_common_extra)) })
+                ListItem { Text(stringResource(R.string.pref_common_extra)) }
             }
             item {
                 ListItem(
@@ -187,7 +183,6 @@ private fun ScreenContent() {
                         forYou = !forYou
                         context.save(PREFERENCE_FOR_YOU, forYou)
                     },
-                    headlineContent = { Text(stringResource(R.string.pref_ui_no_for_you)) },
                     supportingContent = { Text(stringResource(R.string.pref_ui_no_for_you_desc)) },
                     trailingContent = {
                         Switch(
@@ -198,7 +193,7 @@ private fun ScreenContent() {
                             }
                         )
                     }
-                )
+                ) { Text(stringResource(R.string.pref_ui_no_for_you)) }
             }
         }
     }

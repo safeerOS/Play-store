@@ -182,36 +182,6 @@ private fun VersionRow(report: Report, isLatest: Boolean, onClick: () -> Unit) {
     val spacing = dimensionResource(R.dimen.spacing_small)
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
-        headlineContent = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(spacing)
-            ) {
-                Text(
-                    stringResource(
-                        R.string.exodus_history_version,
-                        report.version,
-                        report.versionCode
-                    )
-                )
-                if (isLatest) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        shape = MaterialTheme.shapes.small
-                    ) {
-                        Text(
-                            text = stringResource(R.string.exodus_latest),
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(
-                                horizontal = dimensionResource(R.dimen.spacing_small),
-                                vertical = 2.dp
-                            )
-                        )
-                    }
-                }
-            }
-        },
         supportingContent = {
             Text(
                 stringResource(
@@ -221,7 +191,36 @@ private fun VersionRow(report: Report, isLatest: Boolean, onClick: () -> Unit) {
                 )
             )
         }
-    )
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing)
+        ) {
+            Text(
+                stringResource(
+                    R.string.exodus_history_version,
+                    report.version,
+                    report.versionCode
+                )
+            )
+            if (isLatest) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    shape = MaterialTheme.shapes.small
+                ) {
+                    Text(
+                        text = stringResource(R.string.exodus_latest),
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(
+                            horizontal = dimensionResource(R.dimen.spacing_small),
+                            vertical = 2.dp
+                        )
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable

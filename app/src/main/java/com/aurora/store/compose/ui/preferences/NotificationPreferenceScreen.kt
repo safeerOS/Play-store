@@ -84,13 +84,12 @@ private fun ScreenContent() {
                 item {
                     ListItem(
                         modifier = Modifier.clickable { openAppNotificationSettings(context) },
-                        headlineContent = {
-                            Text(stringResource(R.string.pref_notification_disabled))
-                        },
                         supportingContent = {
                             Text(stringResource(R.string.pref_notification_disabled_desc))
                         }
-                    )
+                    ) {
+                        Text(stringResource(R.string.pref_notification_disabled))
+                    }
                 }
                 item { HorizontalDivider() }
             }
@@ -100,9 +99,6 @@ private fun ScreenContent() {
                     modifier = Modifier.clickable {
                         showProgress = !showProgress
                         context.save(PREFERENCE_NOTIFICATION_PROGRESS, showProgress)
-                    },
-                    headlineContent = {
-                        Text(stringResource(R.string.pref_notification_progress))
                     },
                     supportingContent = {
                         Text(stringResource(R.string.pref_notification_progress_desc))
@@ -116,7 +112,9 @@ private fun ScreenContent() {
                             }
                         )
                     }
-                )
+                ) {
+                    Text(stringResource(R.string.pref_notification_progress))
+                }
             }
 
             // Per-channel system settings are only meaningful on Android O+ where channels
@@ -125,22 +123,20 @@ private fun ScreenContent() {
                 item { HorizontalDivider() }
                 item {
                     ListItem(
-                        headlineContent = {
-                            Text(stringResource(R.string.pref_notification_categories))
-                        },
                         supportingContent = {
                             Text(stringResource(R.string.pref_notification_categories_desc))
                         }
-                    )
+                    ) {
+                        Text(stringResource(R.string.pref_notification_categories))
+                    }
                 }
                 channels.forEach { (channelId, nameRes) ->
                     item {
                         ListItem(
                             modifier = Modifier.clickable {
                                 openChannelSettings(context, channelId)
-                            },
-                            headlineContent = { Text(stringResource(nameRes)) }
-                        )
+                            }
+                        ) { Text(stringResource(nameRes)) }
                     }
                 }
             }

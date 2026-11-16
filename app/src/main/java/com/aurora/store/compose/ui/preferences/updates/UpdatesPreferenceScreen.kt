@@ -250,56 +250,52 @@ private fun ScreenContent(
             item {
                 ListItem(
                     modifier = Modifier.clickable { showAutoDialog = true },
-                    headlineContent = { Text(stringResource(R.string.pref_updates_auto)) },
                     supportingContent = { Text(autoEntries.getOrElse(autoMode) { "" }) }
-                )
+                ) { Text(stringResource(R.string.pref_updates_auto)) }
             }
             if (autoEnabled) {
                 item {
                     ListItem(
                         modifier = Modifier.clickable { showFrequencyDialog = true },
-                        headlineContent = {
-                            Text(stringResource(R.string.pref_updates_check_frequency))
-                        },
                         supportingContent = {
                             Text(frequencyEntries[selectedFrequencyIndex(checkInterval)])
                         }
-                    )
+                    ) {
+                        Text(stringResource(R.string.pref_updates_check_frequency))
+                    }
                 }
                 item {
                     ListItem(
                         modifier = Modifier.clickable { showRestrictionsDialog = true },
-                        headlineContent = {
-                            Text(stringResource(R.string.pref_updates_restrictions_title))
-                        },
                         supportingContent = {
                             Text(stringResource(R.string.pref_updates_restrictions_desc))
                         }
-                    )
+                    ) {
+                        Text(stringResource(R.string.pref_updates_restrictions_title))
+                    }
                 }
             }
             item { HorizontalDivider() }
             item {
-                ListItem(headlineContent = {
+                ListItem {
                     Text(stringResource(R.string.pref_updates_app_source))
-                })
+                }
             }
             item {
                 ListItem(
                     modifier = Modifier.clickable {
                         onNavigateTo(Destination.SourceFilters)
                     },
-                    headlineContent = {
-                        Text(stringResource(R.string.pref_source_filters_title))
-                    },
                     supportingContent = {
                         Text(sourceFiltersSummary(filterAuroraOnly, installerCount))
                     }
-                )
+                ) {
+                    Text(stringResource(R.string.pref_source_filters_title))
+                }
             }
             item { HorizontalDivider() }
             item {
-                ListItem(headlineContent = { Text(stringResource(R.string.pref_common_advanced)) })
+                ListItem { Text(stringResource(R.string.pref_common_advanced)) }
             }
             item {
                 ListItem(
@@ -308,7 +304,6 @@ private fun ScreenContent(
                         context.save(PREFERENCE_FILTER_FDROID, filterFDroid)
                         onCheckUpdatesNow()
                     },
-                    headlineContent = { Text(stringResource(R.string.pref_filter_fdroid_title)) },
                     supportingContent = {
                         Text(stringResource(R.string.pref_filter_fdroid_summary))
                     },
@@ -322,7 +317,7 @@ private fun ScreenContent(
                             }
                         )
                     }
-                )
+                ) { Text(stringResource(R.string.pref_filter_fdroid_title)) }
             }
             item {
                 ListItem(
@@ -331,7 +326,6 @@ private fun ScreenContent(
                         context.save(PREFERENCE_UPDATES_EXTENDED, updatesExtended)
                         onCheckUpdatesNow()
                     },
-                    headlineContent = { Text(stringResource(R.string.pref_updates_incompatible)) },
                     supportingContent = {
                         Text(stringResource(R.string.pref_updates_incompatible_desc))
                     },
@@ -345,16 +339,13 @@ private fun ScreenContent(
                             }
                         )
                     }
-                )
+                ) { Text(stringResource(R.string.pref_updates_incompatible)) }
             }
             item {
                 ListItem(
                     modifier = Modifier.clickable {
                         warnTrackers = !warnTrackers
                         context.save(PREFERENCE_UPDATES_WARN_TRACKERS, warnTrackers)
-                    },
-                    headlineContent = {
-                        Text(stringResource(R.string.pref_updates_warn_trackers))
                     },
                     supportingContent = {
                         Text(stringResource(R.string.pref_updates_warn_trackers_desc))
@@ -368,7 +359,9 @@ private fun ScreenContent(
                             }
                         )
                     }
-                )
+                ) {
+                    Text(stringResource(R.string.pref_updates_warn_trackers))
+                }
             }
             if (selfUpdateSupported) {
                 item {
@@ -381,7 +374,6 @@ private fun ScreenContent(
                         modifier = Modifier.clickable {
                             onSelfUpdateChanged(!selfUpdateEnabled)
                         },
-                        headlineContent = { Text(stringResource(R.string.pref_self_update)) },
                         supportingContent = {
                             Text(stringResource(R.string.pref_self_update_desc))
                         },
@@ -391,7 +383,7 @@ private fun ScreenContent(
                                 onCheckedChange = ::onSelfUpdateChanged
                             )
                         }
-                    )
+                    ) { Text(stringResource(R.string.pref_self_update)) }
                 }
             }
         }

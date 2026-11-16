@@ -442,7 +442,7 @@ object FDroidVir {
                     while (r.hasNext()) {
                         r.nextName()
                         val v = preberiRazlicico(r, sdk, abi) ?: continue
-                        if (najboljsa == null || v.koda > najboljsa!!.koda) najboljsa = v
+                        if (najboljsa == null || v.koda > najboljsa.koda) najboljsa = v
                     }
                     r.endObject()
                 }

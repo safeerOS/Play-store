@@ -93,7 +93,6 @@ private fun ScreenContent(onCheckUpdatesNow: () -> Unit = {}) {
                         auroraOnly = !auroraOnly
                         context.save(PREFERENCE_FILTER_AURORA_ONLY, auroraOnly)
                     },
-                    headlineContent = { Text(stringResource(R.string.source_filters_all)) },
                     supportingContent = {
                         Text(stringResource(R.string.pref_source_filters_desc_all))
                     },
@@ -106,32 +105,27 @@ private fun ScreenContent(onCheckUpdatesNow: () -> Unit = {}) {
                             }
                         )
                     }
-                )
+                ) { Text(stringResource(R.string.source_filters_all)) }
             }
             item { HorizontalDivider() }
             item {
-                ListItem(
-                    headlineContent = {
-                        Text(stringResource(R.string.source_filters_installers_header))
-                    }
-                )
+                ListItem {
+                    Text(stringResource(R.string.source_filters_installers_header))
+                }
             }
             if (installers.isEmpty()) {
                 item {
-                    ListItem(
-                        headlineContent = {
-                            Text(
-                                text = stringResource(R.string.source_filters_installers_empty),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    )
+                    ListItem {
+                        Text(
+                            text = stringResource(R.string.source_filters_installers_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             } else {
                 items(items = installers.toList(), key = { it }) { name ->
                     ListItem(
-                        headlineContent = { Text(name) },
                         trailingContent = {
                             IconButton(
                                 onClick = {
@@ -147,7 +141,7 @@ private fun ScreenContent(onCheckUpdatesNow: () -> Unit = {}) {
                                 )
                             }
                         }
-                    )
+                    ) { Text(name) }
                 }
             }
             item {
@@ -158,9 +152,8 @@ private fun ScreenContent(onCheckUpdatesNow: () -> Unit = {}) {
                             painter = painterResource(R.drawable.ic_add),
                             contentDescription = null
                         )
-                    },
-                    headlineContent = { Text(stringResource(R.string.source_filters_add)) }
-                )
+                    }
+                ) { Text(stringResource(R.string.source_filters_add)) }
             }
         }
     }

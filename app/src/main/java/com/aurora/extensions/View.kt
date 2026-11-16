@@ -22,6 +22,8 @@ package com.aurora.extensions
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import androidx.core.content.getSystemService
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 fun View.isVisible() = visibility == View.VISIBLE
 
@@ -38,9 +40,9 @@ fun View.invisible() {
 }
 
 fun View.showKeyboard() {
-    val imm = context.getSystemService<InputMethodManager>()
     this.requestFocus()
-    imm?.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT)
+    // SHOW_IMPLICIT je zastarel; priporoceno je upravljanje prek WindowInsetsController.
+    ViewCompat.getWindowInsetsController(this)?.show(WindowInsetsCompat.Type.ime())
 }
 
 fun View.hideKeyboard(): Boolean {

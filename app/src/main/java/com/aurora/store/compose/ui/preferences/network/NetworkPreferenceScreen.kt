@@ -164,23 +164,21 @@ private fun ScreenContent(
                 item {
                     ListItem(
                         modifier = Modifier.clickable { onNavigateTo(Destination.Dispenser) },
-                        headlineContent = { Text(stringResource(R.string.pref_dispenser_title)) },
                         supportingContent = {
                             Text(stringResource(R.string.pref_dispenser_summary))
                         }
-                    )
+                    ) { Text(stringResource(R.string.pref_dispenser_title)) }
                 }
             }
             item {
                 ListItem(
                     modifier = Modifier.clickable { showProxyDialog = true },
-                    headlineContent = { Text(stringResource(R.string.pref_network_proxy_url)) },
                     supportingContent = { Text(stringResource(R.string.pref_network_proxy_desc)) }
-                )
+                ) { Text(stringResource(R.string.pref_network_proxy_url)) }
             }
             item { HorizontalDivider() }
             item {
-                ListItem(headlineContent = { Text(stringResource(R.string.pref_common_extra)) })
+                ListItem { Text(stringResource(R.string.pref_common_extra)) }
             }
             if (hasMicroG) {
                 item {
@@ -188,9 +186,6 @@ private fun ScreenContent(
                         modifier = Modifier.clickable {
                             microGAuth = !microGAuth
                             context.save(PREFERENCE_MICROG_AUTH, microGAuth)
-                        },
-                        headlineContent = {
-                            Text(stringResource(R.string.pref_network_microg_login_title))
                         },
                         supportingContent = {
                             Text(stringResource(R.string.pref_network_microg_login_desc))
@@ -204,15 +199,16 @@ private fun ScreenContent(
                                 }
                             )
                         }
-                    )
+                    ) {
+                        Text(stringResource(R.string.pref_network_microg_login_title))
+                    }
                 }
             }
             item {
                 ListItem(
                     modifier = Modifier.clickable { showVendingDialog = true },
-                    headlineContent = { Text(stringResource(R.string.pref_vending_version_title)) },
                     supportingContent = { Text(vendingEntries.getOrElse(vendingVersion) { "" }) }
-                )
+                ) { Text(stringResource(R.string.pref_vending_version_title)) }
             }
         }
     }

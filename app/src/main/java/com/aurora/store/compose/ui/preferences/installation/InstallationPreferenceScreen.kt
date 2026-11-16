@@ -100,15 +100,12 @@ private fun ScreenContent(
             item {
                 ListItem(
                     modifier = Modifier.clickable { onNavigateTo(Destination.Installer) },
-                    headlineContent = { Text(stringResource(R.string.pref_install_mode_title)) },
                     supportingContent = { Text(stringResource(R.string.pref_install_mode_summary)) }
-                )
+                ) { Text(stringResource(R.string.pref_install_mode_title)) }
             }
             item { HorizontalDivider() }
             item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.pref_common_extra)) }
-                )
+                ListItem { Text(stringResource(R.string.pref_common_extra)) }
             }
             item {
                 ListItem(
@@ -116,7 +113,6 @@ private fun ScreenContent(
                         autoDelete = !autoDelete
                         context.save(PREFERENCE_AUTO_DELETE, autoDelete)
                     },
-                    headlineContent = { Text(stringResource(R.string.pref_install_delete_title)) },
                     supportingContent = {
                         Text(stringResource(R.string.pref_install_delete_summary))
                     },
@@ -129,19 +125,18 @@ private fun ScreenContent(
                             }
                         )
                     }
-                )
+                ) { Text(stringResource(R.string.pref_install_delete_title)) }
             }
             if (isDeviceOwner) {
                 item {
                     ListItem(
                         modifier = Modifier.clickable { showClearOwnerDialog = true },
-                        headlineContent = {
-                            Text(stringResource(R.string.pref_clear_device_owner_title))
-                        },
                         supportingContent = {
                             Text(stringResource(R.string.pref_clear_device_owner_summary))
                         }
-                    )
+                    ) {
+                        Text(stringResource(R.string.pref_clear_device_owner_title))
+                    }
                 }
             }
         }

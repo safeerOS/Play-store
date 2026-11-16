@@ -122,7 +122,28 @@ abstract class BaseInstallerStatusReceiver : BroadcastReceiver() {
                     Log.e(TAG, "Failed to launch intent!", exception)
                 }
             } else {
+                // Brez varne potrditve namestitve ni mogoce nadaljevati: sporoci napako, sprosti vrsto in opusti sejo (pregled JJJ3).
                 Log.w(TAG, "No launch intent found in the installation request.")
+                val paket = intent.getStringExtra(EXTRA_PACKAGE_NAME)
+                if (paket != null) {
+                    val ime = intent.getStringExtra(EXTRA_DISPLAY_NAME) ?: paket
+                    AuroraApp.enqueuedInstalls.remove(paket)
+                    notifyUser(context, paket, ime, PackageInstaller.STATUS_FAILURE)
+                    postStatus(
+                        PackageInstaller.STATUS_FAILURE,
+                        paket,
+                        "Potrditev namestitve ni mogoca",
+                        context
+                    )
+                }
+                val seja = intent.getIntExtra(EXTRA_SESSION_ID, -1)
+                if (seja != -1) {
+                    try {
+                        context.packageManager.packageInstaller.abandonSession(seja)
+                    } catch (e: Exception) {
+                        Log.w(TAG, "abandonSession ni uspel: ${e.javaClass.simpleName}")
+                    }
+                }
             }
         }
     }

@@ -86,15 +86,16 @@ class RootInstaller @Inject constructor(
     }
 
     private fun xInstall(packageName: String, versionCode: Long, sharedLibPkgName: String = "") {
-        var totalSize = 0
-
-        for (file in getFiles(packageName, versionCode, sharedLibPkgName)) {
-            totalSize += file.length().toInt()
-        }
+        // Long: skupna velikost nad 2 GiB ne sme preliti Int (pregled JJJ2).
+        val totalSize = getFiles(packageName, versionCode, sharedLibPkgName).sumOf { it.length() }
 
         val userId = Process.myUid() / 100_000
         val result: Shell.Result =
-            Shell.cmd("pm install-create -i $PLAY_PACKAGE_NAME --user $userId -r -S $totalSize")
+            // --pkg: seja je vezana na pricakovani paket kot pri SessionInstaller in Shizuku (pregled JJJ1).
+            Shell.cmd(
+                "pm install-create -i $PLAY_PACKAGE_NAME --user $userId -r -S $totalSize " +
+                    "--pkg ${VarnaPot.narekovaji(sharedLibPkgName.ifBlank { packageName })}"
+            )
                 .exec()
 
         val response = result.out
